@@ -38,10 +38,10 @@ public class App extends Application {
         tempoControls.setAlignment(Pos.CENTER_LEFT);
 
         VBox tracks = new VBox(12,
-                new TrackView("DRUMS", "Swing groove"),
-                new TrackView("UPRIGHT BASS", "Walking bass"),
-                new TrackView("PIANO", "Chord voicings"),
-                new TrackView("SAXOPHONE", "Melodic phrase")
+                new TrackView("DRUMS", "Swing groove", "Shuffle groove", "Funk groove"),
+                new TrackView("UPRIGHT BASS", "Walking bass", "Syncopated bass", "Pedal bass"),
+                new TrackView("PIANO", "Chord voicings", "Minor 7th chords", "Sparse comping"),
+                new TrackView("SAXOPHONE", "Melodic phrase", "Short motif", "Call and response")
         );
 
         Button playButton = new Button("▶  PLAY SESSION");
