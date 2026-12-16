@@ -10,7 +10,13 @@ import javafx.scene.layout.Region;
 
 public class TrackView extends HBox {
 
-    public TrackView(String instrument, String defaultPhrase) {
+    private int selectedPhraseIndex = 0;
+
+    public TrackView(String instrument, String... phrases) {
+        if (phrases.length == 0) {
+            throw new IllegalArgumentException("Each track needs at least one phrase.");
+        }
+
         setAlignment(Pos.CENTER_LEFT);
         setSpacing(14);
         setPadding(new Insets(14));
@@ -20,16 +26,18 @@ public class TrackView extends HBox {
         instrumentLabel.setMinWidth(125);
         instrumentLabel.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold;");
 
-        Label phraseLabel = new Label(defaultPhrase);
+        Label phraseLabel = new Label(phrases[selectedPhraseIndex]);
         phraseLabel.setStyle("-fx-text-fill: #e4e4eb;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button chooseButton = new Button("Choose phrase");
+        Button chooseButton = new Button("Next phrase");
         chooseButton.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white;");
-        chooseButton.setOnAction(event ->
-                phraseLabel.setText("Phrase selection coming soon"));
+        chooseButton.setOnAction(event -> {
+            selectedPhraseIndex = (selectedPhraseIndex + 1) % phrases.length;
+            phraseLabel.setText(phrases[selectedPhraseIndex]);
+        });
 
         getChildren().addAll(instrumentLabel, phraseLabel, spacer, chooseButton);
     }
