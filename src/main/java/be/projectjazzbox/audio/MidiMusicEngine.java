@@ -1,6 +1,7 @@
 package be.projectjazzbox.audio;
 
 import javax.sound.midi.InvalidMidiDataException;
+import javax.sound.midi.MidiChannel;
 import javax.sound.midi.MidiEvent;
 import javax.sound.midi.MidiSystem;
 import javax.sound.midi.MidiUnavailableException;
@@ -10,10 +11,7 @@ import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Synthesizer;
 import javax.sound.midi.Track;
 
-/**
- * A small General MIDI loop engine. It creates a four-bar arrangement in code,
- * so JazzBox does not need external sample files to make sound.
- */
+/** Generates and plays a four-bar General MIDI jazz-funk loop. */
 public final class MidiMusicEngine implements MusicEngine {
 
     private static final int PPQ = 24;
@@ -24,18 +22,20 @@ public final class MidiMusicEngine implements MusicEngine {
     private final Sequencer sequencer;
     private final Synthesizer synthesizer;
     private final int[] selectedPatterns = {0, 0, 0, 0};
+    private final int[] volumes = {127, 127, 127, 127};
+    private final boolean[] muted = {false, false, false, false};
+    private int soloTrack = -1;
     private int tempo = 120;
 
     public MidiMusicEngine() throws MidiUnavailableException {
         sequencer = MidiSystem.getSequencer(false);
         synthesizer = MidiSystem.getSynthesizer();
-
         synthesizer.open();
         sequencer.getTransmitter().setReceiver(synthesizer.getReceiver());
         sequencer.open();
-
         try {
             rebuildSequence();
+            applyAllTrackVolumes();
         } catch (InvalidMidiDataException exception) {
             close();
             throw new IllegalStateException("Could not create the starter arrangement.", exception);
@@ -50,26 +50,37 @@ public final class MidiMusicEngine implements MusicEngine {
 
     @Override
     public synchronized void setPattern(String instrument, int patternIndex) {
-        int trackIndex = switch (instrument.toLowerCase()) {
-            case "drums" -> 0;
-            case "bass" -> 1;
-            case "piano" -> 2;
-            case "saxophone" -> 3;
-            default -> throw new IllegalArgumentException("Unknown instrument: " + instrument);
-        };
-
-        int patternCount = patternCount(trackIndex);
-        selectedPatterns[trackIndex] = Math.floorMod(patternIndex, patternCount);
-
+        int index = trackIndex(instrument);
+        selectedPatterns[index] = Math.floorMod(patternIndex, 3);
         try {
             boolean wasRunning = sequencer.isRunning();
             rebuildSequence();
-            if (wasRunning) {
-                sequencer.start();
-            }
+            applyAllTrackVolumes();
+            if (wasRunning) sequencer.start();
         } catch (InvalidMidiDataException exception) {
             throw new IllegalStateException("Could not update the arrangement.", exception);
         }
+    }
+
+    @Override
+    public synchronized void setMuted(String instrument, boolean isMuted) {
+        int index = trackIndex(instrument);
+        muted[index] = isMuted;
+        applyTrackVolume(index);
+    }
+
+    @Override
+    public synchronized void setSolo(String instrument, boolean solo) {
+        int index = trackIndex(instrument);
+        soloTrack = solo ? index : (soloTrack == index ? -1 : soloTrack);
+        applyAllTrackVolumes();
+    }
+
+    @Override
+    public synchronized void setVolume(String instrument, int volume) {
+        int index = trackIndex(instrument);
+        volumes[index] = Math.max(0, Math.min(100, volume)) * 127 / 100;
+        applyTrackVolume(index);
     }
 
     @Override
@@ -95,9 +106,31 @@ public final class MidiMusicEngine implements MusicEngine {
             sequencer.stop();
             sequencer.close();
         }
-        if (synthesizer.isOpen()) {
-            synthesizer.close();
+        if (synthesizer.isOpen()) synthesizer.close();
+    }
+
+    private void applyAllTrackVolumes() {
+        for (int i = 0; i < volumes.length; i++) applyTrackVolume(i);
+    }
+
+    private void applyTrackVolume(int index) {
+        int channelIndex = index == 0 ? 9 : index - 1;
+        boolean excludedBySolo = soloTrack != -1 && soloTrack != index;
+        int level = muted[index] || excludedBySolo ? 0 : volumes[index];
+        MidiChannel[] channels = synthesizer.getChannels();
+        if (channelIndex < channels.length && channels[channelIndex] != null) {
+            channels[channelIndex].controlChange(7, level);
         }
+    }
+
+    private static int trackIndex(String instrument) {
+        return switch (instrument.toLowerCase()) {
+            case "drums" -> 0;
+            case "bass" -> 1;
+            case "piano" -> 2;
+            case "saxophone" -> 3;
+            default -> throw new IllegalArgumentException("Unknown instrument: " + instrument);
+        };
     }
 
     private void rebuildSequence() throws InvalidMidiDataException {
@@ -106,7 +139,6 @@ public final class MidiMusicEngine implements MusicEngine {
         addBass(sequence.createTrack(), selectedPatterns[1]);
         addPiano(sequence.createTrack(), selectedPatterns[2]);
         addSaxophone(sequence.createTrack(), selectedPatterns[3]);
-
         sequencer.setSequence(sequence);
         sequencer.setTempoInBPM(tempo);
         sequencer.setLoopStartPoint(0);
@@ -114,74 +146,51 @@ public final class MidiMusicEngine implements MusicEngine {
         sequencer.setLoopCount(Sequencer.LOOP_CONTINUOUSLY);
     }
 
-    private static int patternCount(int trackIndex) {
-        return switch (trackIndex) {
-            case 0 -> 3;
-            case 1 -> 3;
-            case 2 -> 3;
-            case 3 -> 3;
-            default -> throw new IllegalArgumentException("Unknown track.");
-        };
-    }
-
     private static void addDrums(Track track, int pattern) throws InvalidMidiDataException {
         int[][][] grooves = {
-                {{0, 36}, {4, 42}, {6, 38}, {8, 36}, {12, 42}, {14, 38}},
-                {{0, 36}, {2, 42}, {4, 42}, {6, 38}, {8, 36}, {10, 42}, {12, 42}, {14, 38}},
-                {{0, 36}, {3, 42}, {4, 38}, {7, 42}, {8, 36}, {11, 42}, {12, 38}, {15, 42}}
+            {{0,36},{4,42},{6,38},{8,36},{12,42},{14,38}},
+            {{0,36},{2,42},{4,42},{6,38},{8,36},{10,42},{12,42},{14,38}},
+            {{0,36},{3,42},{4,38},{7,42},{8,36},{11,42},{12,38},{15,42}}
         };
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] hit : grooves[pattern]) {
-                int velocity = hit[1] == 42 ? 62 : 96;
-                addNote(track, 9, hit[1], velocity, bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, 3);
-            }
-        }
+        for (int bar = 0; bar < BARS; bar++)
+            for (int[] hit : grooves[pattern])
+                addNote(track, 9, hit[1], hit[1] == 42 ? 62 : 96,
+                        bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, 3);
     }
 
     private static void addBass(Track track, int pattern) throws InvalidMidiDataException {
         int[][][] phrases = {
-                {{0, 36}, {4, 43}, {8, 41}, {12, 43}},
-                {{0, 36}, {3, 38}, {6, 43}, {8, 41}, {11, 43}, {14, 45}},
-                {{0, 36}, {8, 36}}
+            {{0,36},{4,43},{8,41},{12,43}},
+            {{0,36},{3,38},{6,43},{8,41},{11,43},{14,45}},
+            {{0,36},{8,36}}
         };
         addProgram(track, 0, 33);
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] note : phrases[pattern]) {
+        for (int bar = 0; bar < BARS; bar++)
+            for (int[] note : phrases[pattern])
                 addNote(track, 0, note[1], 88, bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP, 5);
-            }
-        }
     }
 
     private static void addPiano(Track track, int pattern) throws InvalidMidiDataException {
-        int[][] chords = {
-                {48, 52, 55, 59},
-                {48, 51, 55, 58},
-                {48, 55, 59, 64}
-        };
+        int[][] chords = {{48,52,55,59},{48,51,55,58},{48,55,59,64}};
         addProgram(track, 1, 0);
         for (int bar = 0; bar < BARS; bar++) {
-            int[] chord = chords[pattern];
-            int[] beats = pattern == 2 ? new int[]{0} : new int[]{0, 8};
-            for (int beat : beats) {
-                for (int note : chord) {
+            int[] beats = pattern == 2 ? new int[]{0} : new int[]{0,8};
+            for (int beat : beats)
+                for (int note : chords[pattern])
                     addNote(track, 1, note, 54, bar * TICKS_PER_BAR + beat * TICKS_PER_STEP, 10);
-                }
-            }
         }
     }
 
     private static void addSaxophone(Track track, int pattern) throws InvalidMidiDataException {
         int[][][] phrases = {
-                {{2, 67}, {5, 69}, {8, 72}, {11, 74}, {14, 72}},
-                {{0, 72}, {4, 74}, {7, 76}, {10, 74}, {13, 69}},
-                {{3, 67}, {7, 72}, {11, 74}, {15, 76}}
+            {{2,67},{5,69},{8,72},{11,74},{14,72}},
+            {{0,72},{4,74},{7,76},{10,74},{13,69}},
+            {{3,67},{7,72},{11,74},{15,76}}
         };
         addProgram(track, 2, 65);
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] note : phrases[pattern]) {
+        for (int bar = 0; bar < BARS; bar++)
+            for (int[] note : phrases[pattern])
                 addNote(track, 2, note[1], 72, bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP, 4);
-            }
-        }
     }
 
     private static void addProgram(Track track, int channel, int program) throws InvalidMidiDataException {
@@ -195,7 +204,6 @@ public final class MidiMusicEngine implements MusicEngine {
         ShortMessage on = new ShortMessage();
         on.setMessage(ShortMessage.NOTE_ON, channel, note, velocity);
         track.add(new MidiEvent(on, start));
-
         ShortMessage off = new ShortMessage();
         off.setMessage(ShortMessage.NOTE_OFF, channel, note, 0);
         track.add(new MidiEvent(off, start + length));
