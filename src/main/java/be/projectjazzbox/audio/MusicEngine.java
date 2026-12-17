@@ -9,6 +9,12 @@ public interface MusicEngine extends AutoCloseable {
 
     void setPattern(String instrument, int patternIndex);
 
+    void setMuted(String instrument, boolean muted);
+
+    void setSolo(String instrument, boolean solo);
+
+    void setVolume(String instrument, int volume);
+
     void play();
 
     void stop();
