@@ -138,18 +138,15 @@ public class App extends Application {
     private void addTrack(String label, String key, String[] phrases) {
         activeInstruments.add(key);
         musicEngine.setMuted(key, false);
-        TrackView track = new TrackView(label, key, phrases, musicEngine, () -> {
+        TrackView[] row = new TrackView[1];
+        row[0] = new TrackView(label, key, phrases, musicEngine, () -> {
             musicEngine.setMuted(key, true);
             musicEngine.setSolo(key, false);
-            tracks.getChildren().removeIf(node -> node == trackPlaceholder[0]);
+            tracks.getChildren().remove(row[0]);
             activeInstruments.remove(key);
         });
-        trackPlaceholder[0] = track;
-        tracks.getChildren().add(track);
+        tracks.getChildren().add(row[0]);
     }
-
-    // Holds the row being created so its remove callback can refer to that exact row.
-    private final TrackView[] trackPlaceholder = new TrackView[1];
 
     private void showAudioError(Stage stage, MidiUnavailableException exception) {
         Label message = new Label("JazzBox couldn't initialise your computer's MIDI audio device.\n"
