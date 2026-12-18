@@ -2,6 +2,7 @@ package be.projectjazzbox;
 
 import be.projectjazzbox.audio.MidiMusicEngine;
 import be.projectjazzbox.audio.MusicEngine;
+import javafx.animation.AnimationTimer;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
 import javafx.application.Application;
@@ -9,7 +10,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
@@ -18,7 +18,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -57,6 +56,13 @@ public class App extends Application {
     private PauseTransition toastPause;
     private FadeTransition toastFade;
     private boolean playing;
+    private boolean recording;
+    private long recordingStartNanos;
+    private int currentTempo = 120;
+    private final List<int[]> recordedHits = new ArrayList<>();
+    private Button recordButton;
+    private Label recordingStatus;
+    private AnimationTimer recordingTimer;
     private final Set<String> activeInstruments = new HashSet<>();
     private final List<CustomPattern> customPatterns = new ArrayList<>();
     private final Map<KeyCode, Integer> keyMap = new HashMap<>();
@@ -88,9 +94,6 @@ public class App extends Application {
 
         Label title = new Label(APP_NAME);
         title.getStyleClass().add("brand-title");
-        Label subtitle = new Label("RHYTHM LAB  /  BUILD LOUDER");
-        subtitle.getStyleClass().add("brand-subtitle");
-
         tabs = new TabPane();
         grooveTab = new Tab("GROOVE STUDIO");
         patternTab = new Tab("PATTERN LAB");
@@ -124,7 +127,7 @@ public class App extends Application {
     }
 
     private VBox buildGrooveStudio() {
-        Label intro = new Label("Layer drum and percussion phrases into one evolving groove.");
+        Label intro = new Label("have fun!");
         intro.getStyleClass().add("section-copy");
 
         Label tempoLabel = new Label("TEMPO");
@@ -139,6 +142,7 @@ public class App extends Application {
         bpmValue.getStyleClass().add("bpm-value");
         tempoSlider.valueProperty().addListener((obs, oldValue, value) -> {
             int bpm = value.intValue();
+            currentTempo = bpm;
             bpmValue.setText(bpm + " BPM");
             musicEngine.setTempo(bpm);
         });
@@ -190,17 +194,9 @@ public class App extends Application {
                 playButton.setTooltip(new javafx.scene.control.Tooltip("Pause"));
             }
         });
-        Button stopButton = new Button("■  STOP");
-        stopButton.getStyleClass().add("secondary-button");
-        stopButton.setOnAction(event -> {
-            musicEngine.stop();
-            playing = false;
-            playButton.setText("▶");
-            playButton.setTooltip(new javafx.scene.control.Tooltip("Play"));
-        });
         Label transportHint = new Label("PLAY / PAUSE");
         transportHint.getStyleClass().add("muted-label");
-        HBox transport = new HBox(12, playButton, stopButton, transportHint);
+        HBox transport = new HBox(12, playButton, transportHint);
         transport.setAlignment(Pos.CENTER_LEFT);
         transport.getStyleClass().add("transport-panel");
 
@@ -210,68 +206,64 @@ public class App extends Application {
     }
 
     private VBox buildPatternStudio() {
-        Label intro = new Label("Build a beat step by step. Your pattern loops over four bars.");
+        Label intro = new Label("Tap your mapped keys to play. Record a four-bar take, then save it as a drum pattern.");
         intro.getStyleClass().add("section-copy");
 
         TextField nameField = new TextField();
         nameField.setPromptText("Name your pattern");
         nameField.getStyleClass().add("pattern-name-field");
 
-        GridPane grid = new GridPane();
-        grid.setHgap(7);
-        grid.setVgap(12);
-        grid.getStyleClass().add("step-grid");
-        Label drumHeader = new Label("DRUM");
-        drumHeader.getStyleClass().add("grid-header");
-        grid.add(drumHeader, 0, 0);
-        for (int step = 0; step < 16; step++) {
-            Label number = new Label(String.format("%02d", step + 1));
-            number.getStyleClass().add("step-number");
-            grid.add(number, step + 1, 0);
+        GridPane pads = new GridPane();
+        pads.setHgap(12);
+        pads.setVgap(12);
+        pads.getStyleClass().add("live-drum-pads");
+        for (int row = 0; row < DRUM_NAMES.length; row++) {
+            final int drumRow = row;
+            Button pad = new Button(DRUM_NAMES[row] + "\\n" + DEFAULT_KEYS[row]);
+            pad.getStyleClass().add("live-drum-pad");
+            pad.setMaxWidth(Double.MAX_VALUE);
+            pad.setMinHeight(88);
+            pad.setOnAction(event -> triggerDrum(drumRow));
+            pads.add(pad, row % 3, row / 3);
+            GridPane.setHgrow(pad, Priority.ALWAYS);
+            keyMap.put(KeyCode.getKeyCode(DEFAULT_KEYS[row]), row);
         }
 
+        Label mappingHint = new Label("Keyboard: A = kick · S = snare · D = closed hat · F = open hat · G = low tom · H = crash. Click a key label below to remap.");
+        mappingHint.getStyleClass().add("mapping-hint");
+        HBox mappings = new HBox(8);
+        mappings.setAlignment(Pos.CENTER_LEFT);
         for (int row = 0; row < DRUM_NAMES.length; row++) {
             final int rowIndex = row;
-            Label drumName = new Label(DRUM_NAMES[row]);
-            drumName.getStyleClass().add("drum-row-name");
-            grid.add(drumName, 0, row + 1);
-
             Button keyButton = new Button(DEFAULT_KEYS[row]);
             keyButton.getStyleClass().add("key-map-button");
-            keyButton.setTooltip(new javafx.scene.control.Tooltip("Click, then press a key to remap this drum"));
+            keyButton.setTooltip(new javafx.scene.control.Tooltip("Click, then press a key to remap " + DRUM_NAMES[row]));
             keyButtons[row] = keyButton;
-            keyMap.put(KeyCode.getKeyCode(DEFAULT_KEYS[row]), row);
             keyButton.setOnAction(event -> {
                 remappingRow = rowIndex;
                 showToast("Press a keyboard key for " + DRUM_NAMES[rowIndex]);
                 keyButton.setText("...");
-                patternTab.getContent().requestFocus();
+                keyButton.requestFocus();
             });
-            grid.add(keyButton, 17, row + 1);
-
-            for (int step = 0; step < 16; step++) {
-                CheckBox hit = new CheckBox();
-                hit.getStyleClass().add("step-hit");
-                hit.setAccessibleText(DRUM_NAMES[row] + " step " + (step + 1));
-                grid.add(hit, step + 1, row + 1);
-            }
+            VBox mapping = new VBox(4, new Label(DRUM_NAMES[row]), keyButton);
+            mapping.getStyleClass().add("key-map-item");
+            mappings.getChildren().add(mapping);
         }
 
-        Label mappingHint = new Label("Click a key label to remap it, then press that key to preview the drum sound. Press Escape to cancel.");
-        mappingHint.getStyleClass().add("mapping-hint");
-
-        Button clearButton = new Button("CLEAR GRID");
-        clearButton.getStyleClass().add("secondary-button");
-        clearButton.setOnAction(event -> {
-            for (javafx.scene.Node node : grid.getChildren())
-                if (node instanceof CheckBox box) box.setSelected(false);
+        recordingStatus = new Label("READY — start recording, then play the keys.");
+        recordingStatus.getStyleClass().add("recording-status");
+        recordButton = new Button("●  START RECORDING");
+        recordButton.getStyleClass().add("primary-button");
+        recordButton.setOnAction(event -> {
+            if (recording) finishRecording();
+            else startRecording();
+            recordButton.requestFocus();
         });
-        Button saveButton = new Button("＋  SAVE PATTERN");
+        Button saveButton = new Button("＋  SAVE TAKE");
         saveButton.getStyleClass().add("primary-button");
-        saveButton.setOnAction(event -> savePattern(nameField, grid));
-
-        HBox editorActions = new HBox(10, clearButton, saveButton);
-        editorActions.setAlignment(Pos.CENTER_RIGHT);
+        saveButton.setOnAction(event -> savePattern(nameField));
+        HBox recordActions = new HBox(10, recordButton, saveButton);
+        recordActions.setAlignment(Pos.CENTER_LEFT);
 
         Label libraryTitle = new Label("YOUR PATTERNS");
         libraryTitle.getStyleClass().add("section-title");
@@ -279,7 +271,7 @@ public class App extends Application {
         patternLibrary.getStyleClass().add("pattern-library");
         refreshPatternLibrary();
 
-        VBox editorCard = new VBox(16, nameField, grid, mappingHint, editorActions);
+        VBox editorCard = new VBox(16, nameField, pads, mappingHint, mappings, recordActions, recordingStatus);
         editorCard.getStyleClass().add("panel");
         VBox libraryCard = new VBox(12, libraryTitle, patternLibrary);
         libraryCard.getStyleClass().add("panel");
@@ -293,6 +285,41 @@ public class App extends Application {
         VBox page = new VBox(scroll);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         return page;
+    }
+
+    private void startRecording() {
+        recordedHits.clear();
+        recordingStartNanos = System.nanoTime();
+        recording = true;
+        recordButton.setText("■  FINISH RECORDING");
+        recordingStatus.setText("RECORDING — play your drum keys for up to four bars.");
+        if (recordingTimer != null) recordingTimer.stop();
+        recordingTimer = new AnimationTimer() {
+            @Override public void handle(long now) {
+                long fourBars = 4L * 4L * 60_000_000_000L / currentTempo;
+                if (now - recordingStartNanos >= fourBars) finishRecording();
+            }
+        };
+        recordingTimer.start();
+    }
+
+    private void finishRecording() {
+        if (!recording) return;
+        recording = false;
+        if (recordingTimer != null) recordingTimer.stop();
+        recordButton.setText("●  RECORD AGAIN");
+        recordingStatus.setText("TAKE CAPTURED — " + recordedHits.size() + " hits. Name it and save.");
+    }
+
+    private void triggerDrum(int row) {
+        int velocity = row < 2 ? 112 : 88;
+        musicEngine.previewDrum(DRUM_NOTES[row], velocity);
+        if (recording) {
+            long stepNanos = 60_000_000_000L / currentTempo / 4L;
+            long elapsed = Math.max(0, System.nanoTime() - recordingStartNanos);
+            int step = (int) Math.round((double) elapsed / stepNanos);
+            if (step < 64) recordedHits.add(new int[]{step, DRUM_NOTES[row], velocity, 1});
+        }
     }
 
     private void handlePatternKey(KeyEvent event) {
@@ -321,7 +348,7 @@ public class App extends Application {
         }
         Integer row = keyMap.get(event.getCode());
         if (row != null) {
-            musicEngine.previewDrum(DRUM_NOTES[row], row < 2 ? 112 : 88);
+            triggerDrum(row);
             event.consume();
         }
     }
@@ -335,29 +362,18 @@ public class App extends Application {
         }
     }
 
-    private void savePattern(TextField nameField, GridPane grid) {
+    private void savePattern(TextField nameField) {
+        if (recording) finishRecording();
         String name = nameField.getText() == null ? "" : nameField.getText().trim();
         if (name.isEmpty()) {
-            showToast("Give your pattern a name first");
+            showToast("Give your take a name first");
             return;
         }
-        List<int[]> hits = new ArrayList<>();
-        for (int row = 0; row < DRUM_NAMES.length; row++) {
-            for (int step = 0; step < 16; step++) {
-                for (javafx.scene.Node node : grid.getChildren()) {
-                    if (GridPane.getRowIndex(node) != null && GridPane.getRowIndex(node) == row + 1
-                            && GridPane.getColumnIndex(node) != null && GridPane.getColumnIndex(node) == step + 1
-                            && node instanceof CheckBox box && box.isSelected()) {
-                        hits.add(new int[]{step, DRUM_NOTES[row], row < 2 ? 108 : 76, 1});
-                    }
-                }
-            }
-        }
-        if (hits.isEmpty()) {
-            showToast("Add at least one hit to your pattern");
+        if (recordedHits.isEmpty()) {
+            showToast("Record some drum hits first");
             return;
         }
-        int[][] patternHits = hits.toArray(new int[0][]);
+        int[][] patternHits = recordedHits.toArray(new int[0][]);
         try {
             musicEngine.addCustomPattern("drums", patternHits);
             customPatterns.add(new CustomPattern(name, patternHits));
@@ -365,8 +381,9 @@ public class App extends Application {
             refreshPatternLibrary();
             persistCustomPatterns();
             nameField.clear();
-            for (javafx.scene.Node node : grid.getChildren())
-                if (node instanceof CheckBox box) box.setSelected(false);
+            recordedHits.clear();
+            recordingStatus.setText("READY — start recording, then play the keys.");
+            recordButton.setText("●  START RECORDING");
             showToast("✓  " + name + " added to your drum patterns");
         } catch (RuntimeException | IOException exception) {
             showToast("Couldn't save pattern: " + exception.getMessage());
@@ -573,6 +590,7 @@ public class App extends Application {
 
     @Override
     public void stop() {
+        if (recordingTimer != null) recordingTimer.stop();
         if (musicEngine != null) musicEngine.close();
     }
 
