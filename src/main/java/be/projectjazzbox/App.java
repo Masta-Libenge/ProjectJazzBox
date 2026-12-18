@@ -281,7 +281,7 @@ public class App extends Application {
                     }
                     if (name.isBlank() || hits.isEmpty()) continue;
                     musicEngine.addCustomPattern("drums", hits.toArray(new int[0][]));
-                    mainDrumTrack.addPhrase(name);
+                    mainDrumTrack.addPhrase(name, false);
                 } catch (RuntimeException ignored) {
                     // Ignore a malformed saved line without preventing other patterns from loading.
                 }
