@@ -5,7 +5,8 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>be.projectjazzbox</groupId>
-    <artifactId>project-jazz-box</artifactId>
+    <artifactId>drumbox</artifactId>
+    <name>DrumBox</name>
     <version>1.0-SNAPSHOT</version>
 
     <properties>

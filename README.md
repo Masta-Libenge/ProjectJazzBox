@@ -1,16 +1,43 @@
-# ProjectJazzBox
+# DrumBox
 
-ProjectJazzBox is a JavaFX desktop music-arrangement tool inspired by the pick-up-and-play feel of Incredibox. Build an energetic jazz-funk session by combining ready-made parts for drums, bass, piano and saxophone.
+DrumBox is a JavaFX rhythm-arrangement studio for building layered drum grooves and creating original percussion patterns.
 
-## Current features
+## Groove Studio
 
-- Four instrument tracks with three selectable patterns each.
-- Independent volume sliders for each instrument.
-- Mute and solo controls for each instrument.
-- A shared tempo control (60–200 BPM).
-- Play and stop controls.
-- A looping four-bar arrangement.
-- General MIDI playback through Java's built-in MIDI API. No external sample packs are required.
+- Build a four-bar groove from the drum kit and optional percussion layers.
+- Choose funk, broken-beat, breakcore-inspired, and chaotic-jazz-inspired patterns.
+- Add congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko-style toms, toms, and claves & woodblock.
+- Adjust each layer's volume, mute or solo it, change its pattern, or remove it.
+- Set tempo from 60–220 BPM.
+- Play and pause the arrangement with one toggle.
+
+## Pattern Lab
+
+- Record a live four-bar drum take by tapping your mapped keyboard keys or the on-screen drum pads.
+- Save the recorded take as a named pattern in the Groove Studio drum-kit pattern list.
+- Remap the six drum keys and hear each sound as you play it.
+- Save named patterns into the Groove Studio's drum-kit pattern list.
+- Delete custom patterns you no longer want.
+- Custom patterns are saved locally and reloaded when the app starts.
+
+## Keyboard controls
+
+The Pattern Lab starts with these drum keys:
+
+| Key | Drum |
+|---|---|
+| A | Kick |
+| S | Snare |
+| D | Closed hi-hat |
+| F | Open hi-hat |
+| G | Low tom |
+| H | Crash |
+
+Start recording, then tap the mapped keys to capture a four-bar take. Click a key label in Pattern Lab, then press another key to remap it. Press Escape to cancel remapping.
+
+## Audio
+
+All arrangement sounds use General MIDI percussion channel 10 through Java's built-in MIDI API. The Taiko option uses available tom sounds as an approximation because General MIDI does not define a dedicated Taiko sample. Exact timbres depend on the synthesizer installed on the computer.
 
 ## Requirements
 
@@ -26,17 +53,12 @@ From the project directory:
 mvn clean javafx:run
 ```
 
-If your operating system does not provide a usable MIDI synthesizer, playback may fail to initialise. The application displays an audio error instead of silently pretending playback started.
+Custom patterns are stored in ~/.jazzbox/custom-drum-patterns.txt to preserve patterns created with the earlier JazzBox version.
 
 ## Project structure
 
-- `App` — JavaFX application and transport/tempo controls.
-- `TrackView` — reusable instrument row with pattern, mute, solo and volume controls.
-- `MusicEngine` — audio-engine interface used by the UI.
-- `MidiMusicEngine` — General MIDI sequence generation, track mixing controls and loop playback.
-
-## Design
-
-The JavaFX interface depends on the `MusicEngine` interface rather than MIDI implementation details. This keeps the UI separate from the audio layer and makes it possible to replace or extend the playback implementation later.
-
-The starter patterns are generated as MIDI notes in code. The arrangement uses four bars and loops continuously until Stop is pressed.
+- App — JavaFX interface, groove studio, instrument picker, Pattern Lab, keyboard mapping, and custom pattern library.
+- TrackView — reusable percussion row with pattern, mute, solo, volume, and remove controls.
+- MusicEngine — audio-engine interface.
+- MidiMusicEngine — General MIDI drum sequence generation, pattern management, live four-bar take recording, keyboard preview, mixing controls, and playback.
+- drumbox.css — application theme.
