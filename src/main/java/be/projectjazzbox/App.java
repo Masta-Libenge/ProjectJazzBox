@@ -6,6 +6,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -26,6 +28,14 @@ public class App extends Application {
     private Label recordStatus;
     private Slider tempo;
     private final Map<String, String[]> pads = new LinkedHashMap<>();
+    private final KeyCode[] padKeys = {
+            KeyCode.A, KeyCode.W, KeyCode.S, KeyCode.E,
+            KeyCode.D, KeyCode.F, KeyCode.T, KeyCode.G
+    };
+    private Button[] padButtons = new Button[8];
+    private boolean remappingKeys;
+    private int padWaitingForKey = -1;
+    private Label keyboardStatus;
 
     @Override
     public void start(Stage stage) {
@@ -74,6 +84,19 @@ public class App extends Application {
         padGrid.setId("padGrid");
         buildPadsInto(padGrid);
 
+        Button mapKeys = button("⌨  REMAP KEYS", "#343440", "#ffffff");
+        mapKeys.setOnAction(e -> {
+            remappingKeys = !remappingKeys;
+            padWaitingForKey = -1;
+            keyboardStatus.setText(remappingKeys
+                    ? "KEY MAPPING: click a pad, then press the keyboard key you want to assign."
+                    : "Keyboard ready: A W S E D F T G trigger pads 1–8.");
+        });
+        keyboardStatus = new Label("Keyboard ready: A W S E D F T G trigger pads 1–8.");
+        keyboardStatus.setStyle("-fx-text-fill: #a9a9b5; -fx-font-size: 11px;");
+        HBox keyboardControls = new HBox(12, mapKeys, keyboardStatus);
+        keyboardControls.setAlignment(Pos.CENTER_LEFT);
+
         Button record = button("●  RECORD TAKE", "#9e4545", "#ffffff");
         record.setOnAction(e -> {
             String selected = instrumentPicker.getValue();
@@ -118,7 +141,7 @@ public class App extends Application {
         status = new Label("Each take loops over four bars. Recording a new take replaces that instrument's old layer.");
         status.setStyle("-fx-text-fill: #92929e; -fx-font-size: 11px;");
         VBox root = new VBox(15, title, subtitle, tempoRow, new Separator(),
-                padTitle, padGrid, recordControls, new Separator(), layersTitle, layerList,
+                padTitle, padGrid, keyboardControls, recordControls, new Separator(), layersTitle, layerList,
                 transport, recordStatus, status);
         root.setPadding(new Insets(24));
         root.setStyle("-fx-background-color: #191920;");
@@ -127,6 +150,7 @@ public class App extends Application {
         stage.setTitle("JazzBox — Loop Station Prototype");
         stage.setMinWidth(700);
         stage.setMinHeight(680);
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, this::handleKeyboard);
         stage.setScene(scene);
         stage.setOnCloseRequest(e -> engine.close());
         stage.show();
@@ -145,6 +169,7 @@ public class App extends Application {
         int[] scale = {48,50,51,53,55,58,60,63};
         int[][] pianoChords = {{48,51,55,58},{53,56,60,63},{55,59,62,65},{58,62,65,68},
                 {63,67,70,74},{56,60,63,67},{62,65,68,72},{55,59,62,66}};
+        padButtons = new Button[8];
         for (int i = 0; i < 8; i++) {
             final int index = i;
             int[] notes;
@@ -153,12 +178,20 @@ public class App extends Application {
             else if (instrument.equals("Electric Guitar")) notes = new int[]{scale[i], scale[i] + 7};
             else if (instrument.equals("Bass")) notes = new int[]{scale[i] - 12};
             else notes = new int[]{scale[i] + 12};
-            Button pad = new Button(pads.get(instrument)[i]);
+            Button pad = new Button(padLabel(instrument, i));
             pad.setMaxWidth(Double.MAX_VALUE);
             pad.setPrefHeight(76);
             pad.setStyle("-fx-background-color: #30303b; -fx-text-fill: #f4c76b; "
                     + "-fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 8;");
-            pad.setOnAction(e -> engine.playPad(instrument, notes));
+            pad.setOnAction(e -> {
+                if (remappingKeys) {
+                    padWaitingForKey = index;
+                    keyboardStatus.setText("Press a key to assign to " + pads.get(instrument)[index] + ".");
+                } else {
+                    engine.playPad(instrument, notes);
+                }
+            });
+            padButtons[i] = pad;
             grid.add(pad, i % 4, i / 4);
             GridPane.setHgrow(pad, Priority.ALWAYS);
             GridPane.setVgrow(pad, Priority.ALWAYS);
@@ -168,6 +201,74 @@ public class App extends Application {
             column.setPercentWidth(25);
             grid.getColumnConstraints().add(column);
         }
+    }
+
+
+    private String padLabel(String instrument, int index) {
+        return pads.get(instrument)[index] + "  [" + padKeys[index].getName() + "]";
+    }
+
+    private void handleKeyboard(KeyEvent event) {
+        KeyCode code = event.getCode();
+        if (code == KeyCode.ESCAPE && remappingKeys) {
+            remappingKeys = false;
+            padWaitingForKey = -1;
+            keyboardStatus.setText("Keyboard ready.");
+            event.consume();
+            return;
+        }
+
+        if (remappingKeys && padWaitingForKey >= 0) {
+            if (code != KeyCode.ESCAPE && code != KeyCode.UNDEFINED) {
+                for (int i = 0; i < padKeys.length; i++) {
+                    if (i != padWaitingForKey && padKeys[i] == code) {
+                        padKeys[i] = padKeys[padWaitingForKey];
+                        break;
+                    }
+                }
+                padKeys[padWaitingForKey] = code;
+                refreshPadLabels();
+                keyboardStatus.setText("Pad " + (padWaitingForKey + 1) + " assigned to " + code.getName()
+                        + ". Click another pad to remap it, or turn off REMAP KEYS.");
+                padWaitingForKey = -1;
+            }
+            event.consume();
+            return;
+        }
+
+        if (!remappingKeys) {
+            for (int i = 0; i < padKeys.length; i++) {
+                if (padKeys[i] == code) {
+                    String instrument = instrumentPicker.getValue();
+                    engine.playPad(instrument, notesFor(instrument)[i]);
+                    event.consume();
+                    return;
+                }
+            }
+        }
+    }
+
+    private void refreshPadLabels() {
+        String instrument = instrumentPicker.getValue();
+        for (int i = 0; i < padButtons.length; i++) {
+            if (padButtons[i] != null) padButtons[i].setText(padLabel(instrument, i));
+        }
+    }
+
+    private int[][] notesFor(String instrument) {
+        int[][] drumNotes = {{36},{38},{42},{46},{37},{49},{45},{39}};
+        int[] scale = {48,50,51,53,55,58,60,63};
+        int[][] pianoChords = {{48,51,55,58},{53,56,60,63},{55,59,62,65},{58,62,65,68},
+                {63,67,70,74},{56,60,63,67},{62,65,68,72},{55,59,62,66}};
+        int[][] result = new int[8][];
+        for (int i = 0; i < 8; i++) {
+            if (instrument.equals("Drums")) result[i] = drumNotes[i];
+            else if (instrument.equals("Piano")) result[i] = pianoChords[i];
+            else if (instrument.equals("Electric Guitar")) result[i] = new int[]{scale[i], scale[i] + 7};
+            else if (instrument.equals("Bass")) result[i] = new int[]{scale[i] - 12};
+            else result[i] = new int[]{scale[i] + 12};
+        }
+        return result;
     }
 
     private void refreshLayers() {
