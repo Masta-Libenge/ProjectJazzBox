@@ -12,6 +12,9 @@ import javax.sound.midi.Synthesizer;
 import javax.sound.midi.Track;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Drum-only engine. Every sound is sent through General MIDI percussion
@@ -28,6 +31,11 @@ public final class MidiMusicEngine implements MusicEngine {
     private final Sequencer sequencer;
     private final Synthesizer synthesizer;
     private final Receiver previewReceiver;
+    private final ScheduledExecutorService previewScheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "DrumBox-preview");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final int[] selectedPatterns = new int[NAMES.length];
     private final List<int[][]> customDrumPatterns = new ArrayList<>();
     private final int[] volumes = {100,100,100,100,100,100,100,100,100};
@@ -95,9 +103,13 @@ public final class MidiMusicEngine implements MusicEngine {
             message.setMessage(ShortMessage.NOTE_ON, DRUM_CHANNEL, midiNote,
                     Math.max(1, Math.min(127, velocity)));
             previewReceiver.send(message, -1);
-            ShortMessage off = new ShortMessage();
-            off.setMessage(ShortMessage.NOTE_OFF, DRUM_CHANNEL, midiNote, 0);
-            previewReceiver.send(off, -1);
+            previewScheduler.schedule(() -> {
+                try {
+                    ShortMessage off = new ShortMessage();
+                    off.setMessage(ShortMessage.NOTE_OFF, DRUM_CHANNEL, midiNote, 0);
+                    previewReceiver.send(off, -1);
+                } catch (InvalidMidiDataException ignored) { }
+            }, 140, TimeUnit.MILLISECONDS);
         } catch (InvalidMidiDataException exception) {
             throw new IllegalStateException("Could not preview drum sound.", exception);
         }
@@ -139,6 +151,7 @@ public final class MidiMusicEngine implements MusicEngine {
     }
 
     @Override public synchronized void close() {
+        previewScheduler.shutdownNow();
         if (sequencer.isOpen()) { sequencer.stop(); sequencer.close(); }
         if (synthesizer.isOpen()) synthesizer.close();
     }
