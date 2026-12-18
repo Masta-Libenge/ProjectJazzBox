@@ -49,7 +49,7 @@ public final class MidiMusicEngine implements MusicEngine {
     }
 
     @Override public synchronized void setTempo(int bpm) {
-        tempo = Math.max(60, Math.min(200, bpm));
+        tempo = Math.max(60, Math.min(220, bpm));
         sequencer.setTempoInBPM(tempo);
     }
 
