@@ -255,7 +255,7 @@ public class App extends Application {
             }
         }
 
-        Label mappingHint = new Label("KEYS: A kick  ·  S snare  ·  D closed hat  ·  F open hat  ·  G tom  ·  H crash. Click a key label to remap.");
+        Label mappingHint = new Label("Click a key label to remap it, then press that key to preview the drum sound. Press Escape to cancel.");
         mappingHint.getStyleClass().add("mapping-hint");
 
         Button clearButton = new Button("CLEAR GRID");
@@ -288,7 +288,9 @@ public class App extends Application {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("pattern-scroll");
-        return new VBox(scroll);
+        VBox page = new VBox(scroll);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        return page;
     }
 
     private void handlePatternKey(KeyEvent event) {
@@ -358,8 +360,8 @@ public class App extends Application {
             musicEngine.addCustomPattern("drums", patternHits);
             customPatterns.add(new CustomPattern(name, patternHits));
             mainDrumTrack.addPhrase(name);
-            persistCustomPatterns();
             refreshPatternLibrary();
+            persistCustomPatterns();
             nameField.clear();
             for (javafx.scene.Node node : grid.getChildren())
                 if (node instanceof CheckBox box) box.setSelected(false);
@@ -401,9 +403,9 @@ public class App extends Application {
         musicEngine.removeCustomPattern(index);
         customPatterns.remove(index);
         mainDrumTrack.removePhraseAt(10 + index);
+        refreshPatternLibrary();
         try {
             persistCustomPatterns();
-            refreshPatternLibrary();
             showToast("Removed " + deletedName);
         } catch (IOException exception) {
             showToast("Removed for this session; couldn't update saved file");
