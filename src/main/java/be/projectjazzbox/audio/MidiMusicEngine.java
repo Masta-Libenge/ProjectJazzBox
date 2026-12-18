@@ -18,12 +18,13 @@ public final class MidiMusicEngine implements MusicEngine {
     private static final int TICKS_PER_STEP = 6;
     private static final int TICKS_PER_BAR = 16 * TICKS_PER_STEP;
     private static final int BARS = 4;
+    private static final int TRACK_COUNT = 5;
 
     private final Sequencer sequencer;
     private final Synthesizer synthesizer;
-    private final int[] selectedPatterns = {0, 0, 0, 0};
-    private final int[] volumes = {127, 127, 127, 127};
-    private final boolean[] muted = {false, false, false, false};
+    private final int[] selectedPatterns = new int[TRACK_COUNT];
+    private final int[] volumes = {127, 127, 127, 127, 127};
+    private final boolean[] muted = new boolean[TRACK_COUNT];
     private int soloTrack = -1;
     private int tempo = 120;
 
@@ -129,6 +130,7 @@ public final class MidiMusicEngine implements MusicEngine {
             case "bass" -> 1;
             case "piano" -> 2;
             case "saxophone" -> 3;
+            case "electric guitar" -> 4;
             default -> throw new IllegalArgumentException("Unknown instrument: " + instrument);
         };
     }
@@ -139,6 +141,7 @@ public final class MidiMusicEngine implements MusicEngine {
         addBass(sequence.createTrack(), selectedPatterns[1]);
         addPiano(sequence.createTrack(), selectedPatterns[2]);
         addSaxophone(sequence.createTrack(), selectedPatterns[3]);
+        addElectricGuitar(sequence.createTrack(), selectedPatterns[4]);
         sequencer.setSequence(sequence);
         sequencer.setTempoInBPM(tempo);
         sequencer.setLoopStartPoint(0);
@@ -191,6 +194,22 @@ public final class MidiMusicEngine implements MusicEngine {
         for (int bar = 0; bar < BARS; bar++)
             for (int[] note : phrases[pattern])
                 addNote(track, 2, note[1], 72, bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP, 4);
+    }
+
+    private static void addElectricGuitar(Track track, int pattern) throws InvalidMidiDataException {
+        int[][][] riffs = {
+            {{0,60},{3,63},{6,67},{8,70},{11,67},{14,63}},
+            {{0,60},{2,67},{4,70},{7,72},{8,70},{10,67},{12,63},{15,67}},
+            {{0,60},{8,63},{12,67},{14,70}}
+        };
+        // General MIDI program 29 (zero-based): overdriven electric guitar.
+        addProgram(track, 3, 29);
+        for (int bar = 0; bar < BARS; bar++) {
+            for (int[] note : riffs[pattern]) {
+                addNote(track, 3, note[1], 82,
+                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP, 3);
+            }
+        }
     }
 
     private static void addProgram(Track track, int channel, int program) throws InvalidMidiDataException {
