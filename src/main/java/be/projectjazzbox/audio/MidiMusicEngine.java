@@ -33,6 +33,9 @@ public final class MidiMusicEngine implements MusicEngine {
         sequencer = MidiSystem.getSequencer(false);
         synthesizer = MidiSystem.getSynthesizer();
         synthesizer.open();
+        // Electric guitar is an optional UI track, so keep its MIDI channel silent
+        // until the user adds it to the arrangement.
+        muted[4] = true;
         sequencer.getTransmitter().setReceiver(synthesizer.getReceiver());
         sequencer.open();
         try {
