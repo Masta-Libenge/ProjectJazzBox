@@ -1,7 +1,7 @@
 .root { -fx-font-family: "Segoe UI"; }
 .app-root, .dialog-root { -fx-background-color: #11131a; }
-.brand-title { -fx-font-size: 34px; -fx-font-weight: 900; -fx-text-fill: #f4c76b; -fx-letter-spacing: 3px; }
-.brand-subtitle, .section-kicker { -fx-text-fill: #8d96a8; -fx-font-size: 10px; -fx-font-weight: bold; -fx-letter-spacing: 2px; }
+.brand-title { -fx-font-size: 34px; -fx-font-weight: 900; -fx-text-fill: #f4c76b; }
+.brand-subtitle, .section-kicker { -fx-text-fill: #8d96a8; -fx-font-size: 10px; -fx-font-weight: bold; }
 .section-title, .dialog-title { -fx-text-fill: #f4c76b; -fx-font-size: 14px; -fx-font-weight: bold; }
 .section-copy, .muted-label { -fx-text-fill: #9099aa; -fx-font-size: 11px; }
 .bpm-value { -fx-text-fill: #f4c76b; -fx-font-size: 14px; -fx-font-weight: bold; }
