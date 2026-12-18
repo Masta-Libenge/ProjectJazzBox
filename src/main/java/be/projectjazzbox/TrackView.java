@@ -37,7 +37,7 @@ public class TrackView extends HBox {
         instrument.setMinWidth(105);
         instrument.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold; -fx-font-size: 11px;");
 
-        Label phrase = new Label(this.phrases[0]);
+        Label phrase = new Label(this.phrases.get(0));
         phrase.setStyle("-fx-text-fill: #e4e4eb; -fx-font-size: 12px;");
 
         Region spacer = new Region();
@@ -76,7 +76,7 @@ public class TrackView extends HBox {
         styleActionButton(nextButton);
         nextButton.setOnAction(event -> {
             selectedPhraseIndex = (selectedPhraseIndex + 1) % this.phrases.size();
-            phrase.setText(this.phrases[selectedPhraseIndex]);
+            phrase.setText(this.phrases.get(selectedPhraseIndex));
             musicEngine.setPattern(instrumentKey, selectedPhraseIndex);
         });
 
