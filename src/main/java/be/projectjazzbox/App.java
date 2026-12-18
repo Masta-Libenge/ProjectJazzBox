@@ -56,7 +56,7 @@ public class App extends Application {
 
         Label tempoLabel = new Label("TEMPO");
         tempoLabel.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold;");
-        Slider tempoSlider = new Slider(60, 200, 120);
+        Slider tempoSlider = new Slider(60, 220, 120);
         tempoSlider.setShowTickLabels(true);
         tempoSlider.setMajorTickUnit(20);
         tempoSlider.setMinorTickCount(3);
