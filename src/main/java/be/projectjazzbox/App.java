@@ -7,6 +7,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.layout.HBox;
@@ -16,10 +17,14 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import javax.sound.midi.MidiUnavailableException;
+import java.util.HashSet;
+import java.util.Set;
 
 public class App extends Application {
 
     private MusicEngine musicEngine;
+    private VBox tracks;
+    private final Set<String> activeInstruments = new HashSet<>();
 
     @Override
     public void start(Stage stage) {
@@ -62,16 +67,37 @@ public class App extends Application {
         Label sectionTitle = new Label("YOUR BAND");
         sectionTitle.setStyle("-fx-text-fill: #f4c76b; -fx-font-size: 12px; -fx-font-weight: bold;");
 
-        VBox tracks = new VBox(10,
-                new TrackView("DRUMS", "drums",
-                        new String[]{"Swing groove", "Shuffle groove", "Funk groove"}, musicEngine),
-                new TrackView("UPRIGHT BASS", "bass",
-                        new String[]{"Walking bass", "Syncopated bass", "Pedal bass"}, musicEngine),
-                new TrackView("PIANO", "piano",
-                        new String[]{"Jazz 7th chords", "Minor colour", "Sparse comping"}, musicEngine),
-                new TrackView("SAXOPHONE", "saxophone",
-                        new String[]{"Blue-note phrase", "Rising motif", "Call and response"}, musicEngine)
-        );
+        tracks = new VBox(10);
+        addInitialTrack("DRUMS", "drums", new String[]{"Swing groove", "Shuffle groove", "Funk groove"});
+        addInitialTrack("UPRIGHT BASS", "bass", new String[]{"Walking bass", "Syncopated bass", "Pedal bass"});
+        addInitialTrack("PIANO", "piano", new String[]{"Jazz 7th chords", "Minor colour", "Sparse comping"});
+        addInitialTrack("SAXOPHONE", "saxophone", new String[]{"Blue-note phrase", "Rising motif", "Call and response"});
+
+        ComboBox<String> instrumentPicker = new ComboBox<>();
+        instrumentPicker.getItems().addAll("Electric Guitar", "Saxophone");
+        instrumentPicker.setPromptText("Choose an instrument");
+        instrumentPicker.setPrefWidth(190);
+
+        Button addButton = new Button("+ ADD INSTRUMENT");
+        addButton.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
+                + "-fx-font-weight: bold; -fx-padding: 9 12 9 12; -fx-background-radius: 5;");
+        addButton.setOnAction(event -> {
+            String choice = instrumentPicker.getValue();
+            if (choice == null) return;
+            String key = choice.toLowerCase();
+            if (activeInstruments.contains(key)) return;
+            if (key.equals("electric guitar")) {
+                addTrack("ELECTRIC GUITAR", key,
+                        new String[]{"Funk riff", "Syncopated riff", "Sparse accents"});
+            } else if (key.equals("saxophone")) {
+                addTrack("SAXOPHONE", key,
+                        new String[]{"Blue-note phrase", "Rising motif", "Call and response"});
+            }
+            instrumentPicker.getSelectionModel().clearSelection();
+        });
+
+        HBox addControls = new HBox(10, instrumentPicker, addButton);
+        addControls.setAlignment(Pos.CENTER_LEFT);
 
         Button playButton = new Button("▶   PLAY SESSION");
         playButton.setStyle("-fx-background-color: #d69b42; -fx-text-fill: #17171d; "
@@ -86,23 +112,44 @@ public class App extends Application {
         HBox transport = new HBox(10, playButton, stopButton);
         transport.setAlignment(Pos.CENTER_LEFT);
 
-        Label status = new Label("Choose a phrase on each track, then press play.");
+        Label status = new Label("Choose phrases, add or remove instruments, then press play.");
         status.setStyle("-fx-text-fill: #92929e; -fx-font-size: 11px;");
 
         Region spacer = new Region();
-        VBox root = new VBox(18, title, subtitle, tempoControls, sectionTitle, tracks, transport, status, spacer);
+        VBox root = new VBox(16, title, subtitle, tempoControls, sectionTitle,
+                tracks, addControls, transport, status, spacer);
         root.setPadding(new Insets(30));
         root.setStyle("-fx-background-color: #191920;");
         root.setFillWidth(true);
 
-        Scene scene = new Scene(root, 780, 650);
+        Scene scene = new Scene(root, 860, 720);
         stage.setTitle("JazzBox — Interactive Music Arrangement Tool");
-        stage.setMinWidth(650);
-        stage.setMinHeight(560);
+        stage.setMinWidth(760);
+        stage.setMinHeight(620);
         stage.setScene(scene);
         stage.setOnCloseRequest(event -> musicEngine.close());
         stage.show();
     }
+
+    private void addInitialTrack(String label, String key, String[] phrases) {
+        addTrack(label, key, phrases);
+    }
+
+    private void addTrack(String label, String key, String[] phrases) {
+        activeInstruments.add(key);
+        musicEngine.setMuted(key, false);
+        TrackView track = new TrackView(label, key, phrases, musicEngine, () -> {
+            musicEngine.setMuted(key, true);
+            musicEngine.setSolo(key, false);
+            tracks.getChildren().removeIf(node -> node == trackPlaceholder[0]);
+            activeInstruments.remove(key);
+        });
+        trackPlaceholder[0] = track;
+        tracks.getChildren().add(track);
+    }
+
+    // Holds the row being created so its remove callback can refer to that exact row.
+    private final TrackView[] trackPlaceholder = new TrackView[1];
 
     private void showAudioError(Stage stage, MidiUnavailableException exception) {
         Label message = new Label("JazzBox couldn't initialise your computer's MIDI audio device.\n"
@@ -120,9 +167,7 @@ public class App extends Application {
 
     @Override
     public void stop() {
-        if (musicEngine != null) {
-            musicEngine.close();
-        }
+        if (musicEngine != null) musicEngine.close();
     }
 
     public static void main(String[] args) {
