@@ -49,7 +49,7 @@ public final class LoopStationEngine implements AutoCloseable {
                 if (channel != null) channel.programChange(program);
             }
         }
-        rebuild();
+        rebuildOrThrow();
     }
 
     public synchronized void setTempo(int bpm) {
@@ -94,7 +94,7 @@ public final class LoopStationEngine implements AutoCloseable {
 
     public synchronized void stopRecording() {
         recordingInstrument = null;
-        rebuild();
+        rebuildOrThrow();
     }
 
     public synchronized boolean isRecording() { return recordingInstrument != null; }
@@ -182,8 +182,16 @@ public final class LoopStationEngine implements AutoCloseable {
         clips.putAll(loaded);
         recordingInstrument = null;
         stopPlayback();
-        rebuild();
+        rebuildOrThrow();
         sequencer.setTempoInBPM(tempo);
+    }
+
+    private void rebuildOrThrow() {
+        try {
+            rebuild();
+        } catch (InvalidMidiDataException e) {
+            throw new IllegalStateException("Could not rebuild the recorded loops.", e);
+        }
     }
 
     private void rebuild() throws InvalidMidiDataException {
