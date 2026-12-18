@@ -19,12 +19,12 @@ public final class MidiMusicEngine implements MusicEngine {
     private static final int TICKS_PER_BAR = 16 * TICKS_PER_STEP;
     private static final int BARS = 4;
     private static final int PATTERN_COUNT = 4;
-    private static final int TRACK_COUNT = 5;
+    private static final int TRACK_COUNT = 9;
 
     private final Sequencer sequencer;
     private final Synthesizer synthesizer;
     private final int[] selectedPatterns = new int[TRACK_COUNT];
-    private final int[] volumes = {127, 127, 127, 127, 127};
+    private final int[] volumes = {127, 127, 127, 127, 127, 127, 127, 127, 127};
     private final boolean[] muted = new boolean[TRACK_COUNT];
     private int soloTrack = -1;
     private int tempo = 120;
@@ -33,9 +33,8 @@ public final class MidiMusicEngine implements MusicEngine {
         sequencer = MidiSystem.getSequencer(false);
         synthesizer = MidiSystem.getSynthesizer();
         synthesizer.open();
-        // Electric guitar is an optional UI track, so keep its MIDI channel silent
-        // until the user adds it to the arrangement.
-        muted[4] = true;
+        // Lead instruments and extra percussion are optional until added by the user.
+        for (int i = 3; i < TRACK_COUNT; i++) muted[i] = true;
         sequencer.getTransmitter().setReceiver(synthesizer.getReceiver());
         sequencer.open();
         try {
@@ -135,6 +134,10 @@ public final class MidiMusicEngine implements MusicEngine {
             case "piano" -> 2;
             case "saxophone" -> 3;
             case "electric guitar" -> 4;
+            case "trombone" -> 5;
+            case "djembe" -> 6;
+            case "african drums" -> 7;
+            case "trumpet" -> 8;
             default -> throw new IllegalArgumentException("Unknown instrument: " + instrument);
         };
     }
@@ -146,6 +149,10 @@ public final class MidiMusicEngine implements MusicEngine {
         addPiano(sequence.createTrack(), selectedPatterns[2]);
         addSaxophone(sequence.createTrack(), selectedPatterns[3]);
         addElectricGuitar(sequence.createTrack(), selectedPatterns[4]);
+        addTrombone(sequence.createTrack(), selectedPatterns[5]);
+        addDjembe(sequence.createTrack(), selectedPatterns[6]);
+        addAfricanDrums(sequence.createTrack(), selectedPatterns[7]);
+        addTrumpet(sequence.createTrack(), selectedPatterns[8]);
         sequencer.setSequence(sequence);
         sequencer.setTempoInBPM(tempo);
         sequencer.setLoopStartPoint(0);
@@ -289,6 +296,79 @@ public final class MidiMusicEngine implements MusicEngine {
             int transposition = new int[]{0,5,7,3}[bar];
             for (int[] note : riffs[pattern]) {
                 addNote(track, 3, note[1] + transposition, 74,
+                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
+                        note[2] * TICKS_PER_STEP - 1);
+            }
+        }
+    }
+
+
+    private static void addTrombone(Track track, int pattern) throws InvalidMidiDataException {
+        int[][][] phrases = {
+            {{0,48,3},{4,51,2},{7,55,3},{11,58,2},{14,55,2}},
+            {{2,55,3},{6,58,2},{8,60,3},{13,58,2}},
+            {{0,60,4},{8,55,4},{12,53,3}},
+            {{0,48,2},{2,51,2},{4,55,2},{7,58,2},{8,60,2},{10,63,2},{12,60,2},{15,58,1}}
+        };
+        int[][] barOffsets = {{0,2,3,2},{0,3,5,3},{0,2,0,-2},{0,3,5,7}};
+        addProgram(track, 4, 57); // GM trombone
+        for (int bar = 0; bar < BARS; bar++) {
+            for (int[] note : phrases[pattern]) {
+                addNote(track, 4, note[1] + barOffsets[pattern][bar], 82,
+                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
+                        note[2] * TICKS_PER_STEP - 1);
+            }
+        }
+    }
+
+    private static void addDjembe(Track track, int pattern) throws InvalidMidiDataException {
+        // GM has no dedicated djembe patch; Taiko Drum is used as a practical
+        // built-in hand-drum approximation so no external sound pack is needed.
+        int[][][] rhythms = {
+            {{0,48,112,3},{3,50,78,2},{6,53,94,2},{8,48,104,3},{11,50,82,2},{14,53,96,2}},
+            {{0,48,112,3},{2,53,70,2},{4,50,88,2},{7,53,78,2},{8,48,106,3},{10,50,82,2},{13,53,90,2},{15,50,76,1}},
+            {{0,48,116,4},{6,50,76,2},{8,53,100,3},{12,50,84,2}},
+            {{0,48,112,2},{2,50,82,2},{3,53,74,2},{5,50,86,2},{7,53,78,2},{8,48,108,2},{10,50,88,2},{12,53,98,2},{14,50,86,2}}
+        };
+        addProgram(track, 5, 116); // GM Taiko Drum
+        for (int bar = 0; bar < BARS; bar++) {
+            for (int[] hit : rhythms[pattern]) {
+                addNote(track, 5, hit[1], hit[2],
+                        bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, hit[3]);
+            }
+        }
+    }
+
+    private static void addAfricanDrums(Track track, int pattern) throws InvalidMidiDataException {
+        // A second built-in percussion colour: melodic toms with interlocking
+        // low/high calls. It is intentionally a separate part from the main kit.
+        int[][][] rhythms = {
+            {{0,45,110,3},{4,50,78,2},{6,47,92,2},{8,45,102,3},{12,50,82,2},{14,47,96,2}},
+            {{0,45,112,3},{3,47,82,2},{5,50,88,2},{7,47,78,2},{8,45,104,3},{11,50,94,2},{14,47,90,2}},
+            {{0,45,116,4},{4,47,78,2},{8,50,104,3},{12,47,86,2}},
+            {{0,45,112,2},{2,47,84,2},{4,50,92,2},{6,47,80,2},{8,45,106,2},{10,50,92,2},{12,47,96,2},{15,50,78,1}}
+        };
+        addProgram(track, 6, 117); // GM melodic tom
+        for (int bar = 0; bar < BARS; bar++) {
+            for (int[] hit : rhythms[pattern]) {
+                addNote(track, 6, hit[1], hit[2],
+                        bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, hit[3]);
+            }
+        }
+    }
+
+    private static void addTrumpet(Track track, int pattern) throws InvalidMidiDataException {
+        int[][][] phrases = {
+            {{1,67,2},{4,70,2},{7,72,3},{11,75,2},{14,77,2}},
+            {{0,72,3},{4,75,2},{6,77,2},{9,79,3},{13,75,2}},
+            {{2,75,4},{8,72,3},{13,70,2}},
+            {{0,67,2},{2,70,2},{4,72,2},{6,75,2},{8,79,2},{10,77,2},{12,75,2},{15,72,1}}
+        };
+        int[][] barOffsets = {{0,2,3,2},{0,3,5,3},{0,2,0,-2},{0,3,5,7}};
+        addProgram(track, 7, 56); // GM trumpet
+        for (int bar = 0; bar < BARS; bar++) {
+            for (int[] note : phrases[pattern]) {
+                addNote(track, 7, note[1] + barOffsets[pattern][bar], 82,
                         bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
                         note[2] * TICKS_PER_STEP - 1);
             }
