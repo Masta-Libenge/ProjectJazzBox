@@ -12,6 +12,10 @@ public interface MusicEngine extends AutoCloseable {
     /** Adds a user-created drum phrase and returns its selectable pattern index. */
     int addCustomPattern(String instrument, int[][] hits);
 
+    void removeCustomPattern(int customPatternIndex);
+
+    void previewDrum(int midiNote, int velocity);
+
     void setMuted(String instrument, boolean muted);
 
     void setSolo(String instrument, boolean solo);
