@@ -68,10 +68,10 @@ public class App extends Application {
         sectionTitle.setStyle("-fx-text-fill: #f4c76b; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         tracks = new VBox(10);
-        addInitialTrack("DRUMS", "drums", new String[]{"Swing groove", "Shuffle groove", "Funk groove"});
-        addInitialTrack("UPRIGHT BASS", "bass", new String[]{"Walking bass", "Syncopated bass", "Pedal bass"});
-        addInitialTrack("PIANO", "piano", new String[]{"Jazz 7th chords", "Minor colour", "Sparse comping"});
-        addInitialTrack("SAXOPHONE", "saxophone", new String[]{"Blue-note phrase", "Rising motif", "Call and response"});
+        addInitialTrack("DRUMS", "drums", new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive"});
+        addInitialTrack("UPRIGHT BASS", "bass", new String[]{"Funk line", "Walking motion", "Octave groove", "Fusion run"});
+        addInitialTrack("PIANO", "piano", new String[]{"Offbeat stabs", "Loose comping", "Sustained colour", "Syncopated punches"});
+        addInitialTrack("SAXOPHONE", "saxophone", new String[]{"Blue-note hooks", "Rising phrase", "Call and response", "Fusion run"});
 
         ComboBox<String> instrumentPicker = new ComboBox<>();
         instrumentPicker.getItems().addAll("Electric Guitar", "Saxophone");
@@ -88,7 +88,7 @@ public class App extends Application {
             if (activeInstruments.contains(key)) return;
             if (key.equals("electric guitar")) {
                 addTrack("ELECTRIC GUITAR", key,
-                        new String[]{"Funk riff", "Syncopated riff", "Sparse accents"});
+                        new String[]{"Funk stabs", "Climbing riff", "Octave accents", "Blues-fusion run"});
             } else if (key.equals("saxophone")) {
                 addTrack("SAXOPHONE", key,
                         new String[]{"Blue-note phrase", "Rising motif", "Call and response"});
