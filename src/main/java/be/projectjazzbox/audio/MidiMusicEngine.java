@@ -79,7 +79,7 @@ public final class MidiMusicEngine implements MusicEngine {
         for (int i = 0; i < hits.length; i++) {
             if (hits[i] == null || hits[i].length != 4) throw new IllegalArgumentException("Each hit must contain step, note, velocity and duration.");
             copy[i] = hits[i].clone();
-            if (copy[i][0] < 0 || copy[i][0] > 15 || copy[i][1] < 35 || copy[i][1] > 81 || copy[i][2] < 1 || copy[i][2] > 127 || copy[i][3] < 1 || copy[i][3] > 4)
+            if (copy[i][0] < 0 || copy[i][0] > 63 || copy[i][1] < 35 || copy[i][1] > 81 || copy[i][2] < 1 || copy[i][2] > 127 || copy[i][3] < 1 || copy[i][3] > 4)
                 throw new IllegalArgumentException("A custom drum hit is outside the supported range.");
         }
         customDrumPatterns.add(copy);
@@ -177,21 +177,30 @@ public final class MidiMusicEngine implements MusicEngine {
         for (int part = 0; part < NAMES.length; part++) {
             if (muted[part] || (soloTrack != -1 && soloTrack != part)) continue;
             Track track = sequence.createTrack();
-            int[][] pattern = selectedPatterns[part] >= basePatternCount(part)
+            boolean custom = selectedPatterns[part] >= basePatternCount(part);
+            int[][] pattern = custom
                     ? customDrumPatterns.get(selectedPatterns[part] - basePatternCount(part))
                     : patternsFor(part, selectedPatterns[part]);
             int volume = volumes[part];
-            for (int bar = 0; bar < BARS; bar++) {
+            if (custom) {
+                // User-recorded takes span the complete four-bar loop.
                 for (int[] hit : pattern) {
                     int velocity = Math.max(1, hit[2] * volume / 100);
-                    addHit(track, hit[1], velocity,
-                            bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, hit[3]);
+                    addHit(track, hit[1], velocity, hit[0] * TICKS_PER_STEP, hit[3]);
                 }
-                // A little kit fill at the end of the last bar.
-                if (part == 0 && bar == 3) {
-                    addHit(track, selectedPatterns[part] == 2 ? 45 : 50, 82,
-                            bar * TICKS_PER_BAR + 14 * TICKS_PER_STEP, 3);
-                    addHit(track, 49, 88, bar * TICKS_PER_BAR + 15 * TICKS_PER_STEP, 2);
+            } else {
+                for (int bar = 0; bar < BARS; bar++) {
+                    for (int[] hit : pattern) {
+                        int velocity = Math.max(1, hit[2] * volume / 100);
+                        addHit(track, hit[1], velocity,
+                                bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, hit[3]);
+                    }
+                    // A little kit fill at the end of the last bar.
+                    if (part == 0 && bar == 3) {
+                        addHit(track, selectedPatterns[part] == 2 ? 45 : 50, 82,
+                                bar * TICKS_PER_BAR + 14 * TICKS_PER_STEP, 3);
+                        addHit(track, 49, 88, bar * TICKS_PER_BAR + 15 * TICKS_PER_STEP, 2);
+                    }
                 }
             }
         }
