@@ -71,10 +71,10 @@ public class App extends Application {
         addInitialTrack("DRUMS", "drums", new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive"});
         addInitialTrack("UPRIGHT BASS", "bass", new String[]{"Funk line", "Walking motion", "Octave groove", "Fusion run"});
         addInitialTrack("PIANO", "piano", new String[]{"Offbeat stabs", "Loose comping", "Sustained colour", "Syncopated punches"});
-        addInitialTrack("SAXOPHONE", "saxophone", new String[]{"Blue-note hooks", "Rising phrase", "Call and response", "Fusion run"});
 
         ComboBox<String> instrumentPicker = new ComboBox<>();
-        instrumentPicker.getItems().addAll("Electric Guitar", "Saxophone");
+        instrumentPicker.getItems().addAll(
+                "Trumpet", "Trombone", "Djembe", "African Drums", "Saxophone", "Electric Guitar");
         instrumentPicker.setPromptText("Choose an instrument");
         instrumentPicker.setPrefWidth(190);
 
@@ -86,12 +86,20 @@ public class App extends Application {
             if (choice == null) return;
             String key = choice.toLowerCase();
             if (activeInstruments.contains(key)) return;
-            if (key.equals("electric guitar")) {
-                addTrack("ELECTRIC GUITAR", key,
+            switch (key) {
+                case "electric guitar" -> addTrack("ELECTRIC GUITAR", key,
                         new String[]{"Funk stabs", "Climbing riff", "Octave accents", "Blues-fusion run"});
-            } else if (key.equals("saxophone")) {
-                addTrack("SAXOPHONE", key,
-                        new String[]{"Blue-note phrase", "Rising motif", "Call and response"});
+                case "saxophone" -> addTrack("SAXOPHONE", key,
+                        new String[]{"Blue-note hooks", "Rising phrase", "Call and response", "Fusion run"});
+                case "trumpet" -> addTrack("TRUMPET", key,
+                        new String[]{"Blue-note calls", "Rising fanfare", "Open responses", "Fusion lead"});
+                case "trombone" -> addTrack("TROMBONE", key,
+                        new String[]{"Low brass stabs", "Answering phrase", "Sustained brass", "Brass drive"});
+                case "djembe" -> addTrack("DJEMBE", key,
+                        new String[]{"Open-hand pulse", "Interlocking rhythm", "Spacious calls", "Busy hand groove"});
+                case "african drums" -> addTrack("AFRICAN DRUMS", key,
+                        new String[]{"Low-high conversation", "Rolling toms", "Ceremonial pulse", "Polyrhythmic drive"});
+                default -> { }
             }
             instrumentPicker.getSelectionModel().clearSelection();
         });
