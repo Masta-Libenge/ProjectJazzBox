@@ -9,8 +9,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.Slider;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -22,10 +22,14 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class App extends Application {
-
     private MusicEngine musicEngine;
     private VBox tracks;
     private final Set<String> activeInstruments = new HashSet<>();
+
+    private static final String[] PERCUSSION = {
+            "Congas", "Bongos", "Timbales", "Cowbell & Agogo",
+            "Shaker & Tambourine", "Taiko", "Toms", "Claves & Woodblock"
+    };
 
     @Override
     public void start(Stage stage) {
@@ -38,20 +42,17 @@ public class App extends Application {
 
         Label title = new Label("JAZZBOX");
         title.setStyle("-fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: #f4c76b;");
-
-        Label subtitle = new Label("BUILD YOUR OWN JAZZ-FUNK SESSION");
+        Label subtitle = new Label("BUILD A RHYTHM SECTION — DRUMS ONLY");
         subtitle.setStyle("-fx-text-fill: #a9a9b5; -fx-font-size: 11px; -fx-letter-spacing: 2px;");
 
         Label tempoLabel = new Label("TEMPO");
         tempoLabel.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold;");
-
         Slider tempoSlider = new Slider(60, 200, 120);
         tempoSlider.setShowTickLabels(true);
         tempoSlider.setMajorTickUnit(20);
         tempoSlider.setMinorTickCount(3);
         tempoSlider.setBlockIncrement(1);
         tempoSlider.setMaxWidth(Double.MAX_VALUE);
-
         Label bpmValue = new Label("120 BPM");
         bpmValue.setMinWidth(72);
         bpmValue.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
@@ -60,32 +61,29 @@ public class App extends Application {
             bpmValue.setText(bpm + " BPM");
             musicEngine.setTempo(bpm);
         });
-
         HBox tempoControls = new HBox(14, tempoLabel, tempoSlider, bpmValue);
         tempoControls.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(tempoSlider, Priority.ALWAYS);
 
-        Label sectionTitle = new Label("YOUR BAND");
+        Label sectionTitle = new Label("YOUR PERCUSSION");
         sectionTitle.setStyle("-fx-text-fill: #f4c76b; -fx-font-size: 12px; -fx-font-weight: bold;");
-
         tracks = new VBox(10);
         ScrollPane trackScroll = new ScrollPane(tracks);
         trackScroll.setFitToWidth(true);
         trackScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         trackScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        trackScroll.setPrefViewportHeight(330);
+        trackScroll.setPrefViewportHeight(370);
         trackScroll.setStyle("-fx-background: #191920; -fx-background-color: #191920;");
-        addInitialTrack("DRUMS", "drums", new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive"});
-        addInitialTrack("UPRIGHT BASS", "bass", new String[]{"Funk line", "Walking motion", "Octave groove", "Fusion run"});
-        addInitialTrack("PIANO", "piano", new String[]{"Offbeat stabs", "Loose comping", "Sustained colour", "Syncopated punches"});
+
+        addTrack("DRUM KIT", "drums",
+                new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive"});
 
         ComboBox<String> instrumentPicker = new ComboBox<>();
-        instrumentPicker.getItems().addAll(
-                "Trumpet", "Trombone", "Djembe", "African Drums", "Saxophone", "Electric Guitar");
-        instrumentPicker.setPromptText("Choose an instrument");
-        instrumentPicker.setPrefWidth(190);
+        instrumentPicker.getItems().addAll(PERCUSSION);
+        instrumentPicker.setPromptText("Add a percussion part");
+        instrumentPicker.setPrefWidth(210);
 
-        Button addButton = new Button("+ ADD INSTRUMENT");
+        Button addButton = new Button("+ ADD PERCUSSION");
         addButton.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
                 + "-fx-font-weight: bold; -fx-padding: 9 12 9 12; -fx-background-radius: 5;");
         addButton.setOnAction(event -> {
@@ -93,43 +91,26 @@ public class App extends Application {
             if (choice == null) return;
             String key = choice.toLowerCase();
             if (activeInstruments.contains(key)) return;
-            switch (key) {
-                case "electric guitar" -> addTrack("ELECTRIC GUITAR", key,
-                        new String[]{"Funk stabs", "Climbing riff", "Octave accents", "Blues-fusion run"});
-                case "saxophone" -> addTrack("SAXOPHONE", key,
-                        new String[]{"Blue-note hooks", "Rising phrase", "Call and response", "Fusion run"});
-                case "trumpet" -> addTrack("TRUMPET", key,
-                        new String[]{"Blue-note calls", "Rising fanfare", "Open responses", "Fusion lead"});
-                case "trombone" -> addTrack("TROMBONE", key,
-                        new String[]{"Low brass stabs", "Answering phrase", "Sustained brass", "Brass drive"});
-                case "djembe" -> addTrack("DJEMBE", key,
-                        new String[]{"Open-hand pulse", "Interlocking rhythm", "Spacious calls", "Busy hand groove"});
-                case "african drums" -> addTrack("AFRICAN DRUMS", key,
-                        new String[]{"Low-high conversation", "Rolling toms", "Ceremonial pulse", "Polyrhythmic drive"});
-                default -> { }
-            }
+            String[] patterns = patternsFor(key);
+            addTrack(choice.toUpperCase(), key, patterns);
             instrumentPicker.getSelectionModel().clearSelection();
         });
-
         HBox addControls = new HBox(10, instrumentPicker, addButton);
         addControls.setAlignment(Pos.CENTER_LEFT);
 
-        Button playButton = new Button("▶   PLAY SESSION");
+        Button playButton = new Button("▶   PLAY GROOVE");
         playButton.setStyle("-fx-background-color: #d69b42; -fx-text-fill: #17171d; "
                 + "-fx-font-weight: bold; -fx-padding: 13 24 13 24; -fx-background-radius: 6;");
         playButton.setOnAction(event -> musicEngine.play());
-
         Button stopButton = new Button("■   STOP");
         stopButton.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
                 + "-fx-font-weight: bold; -fx-padding: 13 22 13 22; -fx-background-radius: 6;");
         stopButton.setOnAction(event -> musicEngine.stop());
-
         HBox transport = new HBox(10, playButton, stopButton);
         transport.setAlignment(Pos.CENTER_LEFT);
 
-        Label status = new Label("Choose phrases, add or remove instruments, then press play.");
+        Label status = new Label("Layer percussion patterns, adjust their levels, and lock into a groove.");
         status.setStyle("-fx-text-fill: #92929e; -fx-font-size: 11px;");
-
         Region spacer = new Region();
         VBox root = new VBox(16, title, subtitle, tempoControls, sectionTitle,
                 trackScroll, addControls, transport, status, spacer);
@@ -138,7 +119,7 @@ public class App extends Application {
         root.setFillWidth(true);
 
         Scene scene = new Scene(root, 860, 720);
-        stage.setTitle("JazzBox — Interactive Music Arrangement Tool");
+        stage.setTitle("JazzBox — Drum Arrangement Studio");
         stage.setMinWidth(760);
         stage.setMinHeight(620);
         stage.setScene(scene);
@@ -146,8 +127,18 @@ public class App extends Application {
         stage.show();
     }
 
-    private void addInitialTrack(String label, String key, String[] phrases) {
-        addTrack(label, key, phrases);
+    private static String[] patternsFor(String key) {
+        return switch (key) {
+            case "congas" -> new String[]{"Tumbao groove", "Open-tone conversation", "Syncopated march", "Busy hand pattern"};
+            case "bongos" -> new String[]{"Martillo", "Broken accents", "Rolling phrase", "Call and response"};
+            case "timbales" -> new String[]{"Cascara pulse", "Rimshot drive", "Timbal fills", "Salsa-inspired push"};
+            case "cowbell & agogo" -> new String[]{"Steady bell", "Offbeat bell", "Two-tone conversation", "Driving accents"};
+            case "shaker & tambourine" -> new String[]{"Straight eighths", "Loose sixteenths", "Sparse texture", "Busy shake"};
+            case "taiko" -> new String[]{"Big pulse", "Rolling hits", "Half-time weight", "Rapid drive"};
+            case "toms" -> new String[]{"Low tom groove", "Descending fills", "Rolling toms", " tom-heavy drive"};
+            case "claves & woodblock" -> new String[]{"Clave pulse", "Cross-rhythm", "Woodblock accents", "Interlocking pattern"};
+            default -> new String[]{"Steady pulse", "Syncopated groove", "Spacious pattern", "Driving pattern"};
+        };
     }
 
     private void addTrack(String label, String key, String[] phrases) {
