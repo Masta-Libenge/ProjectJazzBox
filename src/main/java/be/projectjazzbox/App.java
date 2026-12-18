@@ -10,6 +10,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -68,6 +69,12 @@ public class App extends Application {
         sectionTitle.setStyle("-fx-text-fill: #f4c76b; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         tracks = new VBox(10);
+        ScrollPane trackScroll = new ScrollPane(tracks);
+        trackScroll.setFitToWidth(true);
+        trackScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        trackScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        trackScroll.setPrefViewportHeight(330);
+        trackScroll.setStyle("-fx-background: #191920; -fx-background-color: #191920;");
         addInitialTrack("DRUMS", "drums", new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive"});
         addInitialTrack("UPRIGHT BASS", "bass", new String[]{"Funk line", "Walking motion", "Octave groove", "Fusion run"});
         addInitialTrack("PIANO", "piano", new String[]{"Offbeat stabs", "Loose comping", "Sustained colour", "Syncopated punches"});
@@ -125,7 +132,7 @@ public class App extends Application {
 
         Region spacer = new Region();
         VBox root = new VBox(16, title, subtitle, tempoControls, sectionTitle,
-                tracks, addControls, transport, status, spacer);
+                trackScroll, addControls, transport, status, spacer);
         root.setPadding(new Insets(30));
         root.setStyle("-fx-background-color: #191920;");
         root.setFillWidth(true);
