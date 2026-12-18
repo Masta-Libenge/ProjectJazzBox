@@ -6,6 +6,7 @@
 
     <groupId>be.projectjazzbox</groupId>
     <artifactId>drumbox</artifactId>
+    <name>DrumBox</name>
     <version>1.0-SNAPSHOT</version>
 
     <properties>
