@@ -1,21 +1,42 @@
-# ProjectJazzBox
+# DrumBox
 
-ProjectJazzBox is a JavaFX drum-arrangement studio. Combine ready-made drum grooves, layer percussion, or create your own step-sequenced drum patterns.
+DrumBox is a JavaFX rhythm-arrangement studio for building layered drum grooves and creating original percussion patterns.
 
-## Current features
+## Groove Studio
 
-- Drum kit as the starting part, with optional congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko-style tom patterns, toms, and claves & woodblock.
-- Built-in funk, broken-beat, breakcore-inspired, and chaotic-jazz-inspired drum patterns.
-- Custom 16-step pattern editor with kick, snare, closed/open hi-hat, low tom, and crash rows.
-- Saved custom patterns are added to the drum-kit pattern rotation and stored locally between app sessions.
-- Independent volume, mute, solo, and remove controls for percussion layers.
-- Shared tempo control (60–220 BPM), play and stop.
-- Continuously looping four-bar arrangement.
-- General MIDI playback through Java's built-in MIDI API; no external sample packs are required.
+- Build a four-bar groove from the drum kit and optional percussion layers.
+- Choose funk, broken-beat, breakcore-inspired, and chaotic-jazz-inspired patterns.
+- Add congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko-style toms, toms, and claves & woodblock.
+- Adjust each layer's volume, mute or solo it, change its pattern, or remove it.
+- Set tempo from 60–220 BPM.
+- Play, pause, or stop the arrangement.
 
-## MIDI notes
+## Pattern Lab
 
-All sounds are sent through General MIDI percussion channel 10. The extra Taiko option uses available tom sounds as an approximation because standard General MIDI does not define a dedicated Taiko sample. Exact drum timbres depend on the synthesizer installed on the computer.
+- Create custom 16-step drum patterns with kick, snare, closed/open hi-hat, low tom, and crash rows.
+- Map keyboard keys to drum sounds and tap those keys to preview the sounds.
+- Save named patterns into the Groove Studio's drum-kit pattern list.
+- Delete custom patterns you no longer want.
+- Custom patterns are saved locally and reloaded when the app starts.
+
+## Keyboard controls
+
+The Pattern Lab starts with these preview keys:
+
+| Key | Drum |
+|---|---|
+| A | Kick |
+| S | Snare |
+| D | Closed hi-hat |
+| F | Open hi-hat |
+| G | Low tom |
+| H | Crash |
+
+Click a key label in Pattern Lab, then press another key to remap it. Press Escape to cancel remapping.
+
+## Audio
+
+All arrangement sounds use General MIDI percussion channel 10 through Java's built-in MIDI API. The Taiko option uses available tom sounds as an approximation because General MIDI does not define a dedicated Taiko sample. Exact timbres depend on the synthesizer installed on the computer.
 
 ## Requirements
 
@@ -31,15 +52,12 @@ From the project directory:
 mvn clean javafx:run
 ```
 
-If your operating system does not provide a usable MIDI synthesizer, playback may fail to initialise. The application displays an audio error instead of silently pretending playback started.
+Custom patterns are stored in ~/.jazzbox/custom-drum-patterns.txt to preserve patterns created with the earlier JazzBox version.
 
 ## Project structure
 
-- `App` — JavaFX interface, percussion-layer management, tempo, transport, and custom pattern editor.
-- `TrackView` — reusable percussion row with pattern, mute, solo, volume, and remove controls.
-- `MusicEngine` — audio-engine interface.
-- `MidiMusicEngine` — General MIDI percussion sequence generation, custom patterns, mixing controls, and loop playback.
-
-## Design
-
-The application is focused entirely on rhythm. Its preset grooves draw on funk, breakcore-style rhythmic density, and the unpredictable accents and fills of chaotic jazz drumming. The step editor lets the user create a 16-step phrase from individual drum hits and add it to the built-in pattern rotation.
+- App — JavaFX interface, groove studio, instrument picker, Pattern Lab, keyboard mapping, and custom pattern library.
+- TrackView — reusable percussion row with pattern, mute, solo, volume, and remove controls.
+- MusicEngine — audio-engine interface.
+- MidiMusicEngine — General MIDI drum sequence generation, pattern management, keyboard preview, mixing controls, and playback.
+- drumbox.css — application theme.
