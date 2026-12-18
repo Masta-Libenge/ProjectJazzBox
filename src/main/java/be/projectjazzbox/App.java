@@ -23,6 +23,11 @@ import javafx.stage.Stage;
 import javax.sound.midi.MidiUnavailableException;
 import java.util.HashSet;
 import java.util.Set;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.IOException;
+import java.util.Base64;
 
 public class App extends Application {
     private MusicEngine musicEngine;
@@ -81,6 +86,7 @@ public class App extends Application {
 
         addTrack("DRUM KIT", "drums",
                 new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive", "Breakcore: chopped blast", "Breakcore: double-time panic", "Breakcore: fractured rush", "Chaotic jazz: odd accents", "Chaotic jazz: tom conversation", "Chaotic jazz: explosive ensemble"});
+        loadCustomPatterns();
 
         ComboBox<String> instrumentPicker = new ComboBox<>();
         instrumentPicker.getItems().addAll(PERCUSSION);
@@ -231,9 +237,11 @@ public class App extends Application {
                 return;
             }
             try {
-                musicEngine.addCustomPattern("drums", hits.toArray(new int[0][]));
+                int[][] patternHits = hits.toArray(new int[0][]);
+                musicEngine.addCustomPattern("drums", patternHits);
                 if (mainDrumTrack != null) mainDrumTrack.addPhrase(patternName);
-                feedback.setText("Saved and added to the DRUM KIT patterns.");
+                persistCustomPattern(patternName, patternHits);
+                feedback.setText("Saved to your custom patterns and added to the DRUM KIT.");
                 editor.close();
             } catch (RuntimeException exception) {
                 feedback.setText("Couldn't save pattern: " + exception.getMessage());
@@ -249,6 +257,52 @@ public class App extends Application {
         editor.setScene(scene);
         editor.setResizable(false);
         editor.show();
+    }
+
+    private Path customPatternFile() {
+        return Path.of(System.getProperty("user.home"), ".jazzbox", "custom-drum-patterns.txt");
+    }
+
+    private void loadCustomPatterns() {
+        Path file = customPatternFile();
+        if (!Files.exists(file) || mainDrumTrack == null) return;
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                try {
+                    String[] sections = line.split("\\|", 2);
+                    if (sections.length != 2) continue;
+                    String name = new String(Base64.getDecoder().decode(sections[0]), StandardCharsets.UTF_8);
+                    java.util.List<int[]> hits = new java.util.ArrayList<>();
+                    for (String item : sections[1].split(";")) {
+                        String[] values = item.split(",");
+                        if (values.length != 4) continue;
+                        hits.add(new int[]{Integer.parseInt(values[0]), Integer.parseInt(values[1]),
+                                Integer.parseInt(values[2]), Integer.parseInt(values[3])});
+                    }
+                    if (name.isBlank() || hits.isEmpty()) continue;
+                    musicEngine.addCustomPattern("drums", hits.toArray(new int[0][]));
+                    mainDrumTrack.addPhrase(name);
+                } catch (RuntimeException ignored) {
+                    // Ignore a malformed saved line without preventing other patterns from loading.
+                }
+            }
+        } catch (IOException exception) {
+            System.err.println("Could not load custom drum patterns: " + exception.getMessage());
+        }
+    }
+
+    private void persistCustomPattern(String name, int[][] hits) throws IOException {
+        Path file = customPatternFile();
+        Files.createDirectories(file.getParent());
+        String encodedName = Base64.getEncoder().encodeToString(name.getBytes(StandardCharsets.UTF_8));
+        StringBuilder line = new StringBuilder(encodedName).append('|');
+        for (int i = 0; i < hits.length; i++) {
+            if (i > 0) line.append(';');
+            line.append(hits[i][0]).append(',').append(hits[i][1]).append(',')
+                    .append(hits[i][2]).append(',').append(hits[i][3]);
+        }
+        Files.writeString(file, line + System.lineSeparator(), StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
     }
 
     private void showAudioError(Stage stage, MidiUnavailableException exception) {
