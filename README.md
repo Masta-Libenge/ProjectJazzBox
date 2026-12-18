@@ -6,7 +6,7 @@ ProjectJazzBox is a JavaFX desktop music-arrangement tool inspired by the pick-u
 
 - Four starter instrument tracks, with electric guitar and saxophone available to add to the session.
 - Add and remove optional instruments without deleting their sound engine support.
-- Three selectable patterns for each instrument.
+- Four selectable, multi-bar patterns per instrument, including funk, broken-beat, walking, comping and fusion variations.
 - Independent volume sliders, mute and solo controls.
 - A shared tempo control (60–200 BPM).
 - Play and stop controls.
@@ -40,4 +40,4 @@ If your operating system does not provide a usable MIDI synthesizer, playback ma
 
 The JavaFX interface depends on the `MusicEngine` interface rather than MIDI implementation details. This keeps the UI separate from the audio layer and makes it possible to replace or extend the playback implementation later.
 
-The starter patterns are generated as MIDI notes in code. The arrangement uses four bars and loops continuously until Stop is pressed.
+The four-bar patterns are generated as MIDI phrases in code. Parts share a C-minor/blues-oriented jazz-funk palette, with changing bass roots, chord colours and melodic movement across the bars. Each instrument offers four distinct rhythmic or melodic approaches, and the final bar includes phrase turnarounds to make the loop feel less mechanical. The arrangement loops continuously until Stop is pressed.
