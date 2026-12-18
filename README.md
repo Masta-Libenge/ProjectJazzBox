@@ -1,17 +1,20 @@
 # ProjectJazzBox
 
-ProjectJazzBox is a JavaFX desktop music-arrangement tool inspired by the pick-up-and-play feel of Incredibox. Build an energetic jazz-funk session by combining ready-made parts for drums, bass and piano by default, with optional saxophone, trumpet, trombone, djembe, African drums and electric guitar.
+ProjectJazzBox is a JavaFX drum-arrangement studio. Build a layered, high-energy groove by combining ready-made four-bar patterns from a drum kit and a collection of drum and percussion parts.
 
 ## Current features
 
-- Three starter instrument tracks (drums, bass and piano). Optional parts include saxophone, trumpet, trombone, djembe, African drums and electric guitar.
-- Add and remove optional instruments without deleting their sound engine support.
-- Four selectable, multi-bar patterns per instrument, including funk, broken-beat, walking, comping, brass and percussion variations.
-- Independent volume sliders, mute and solo controls.
-- A shared tempo control (60–200 BPM).
-- Play and stop controls.
-- A looping four-bar arrangement.
-- General MIDI playback through Java's built-in MIDI API. No external sample packs are required.
+- Drum kit as the starting part.
+- Optional congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko, toms, and claves & woodblock.
+- Four selectable multi-bar patterns per percussion part.
+- Independent volume, mute, solo, and remove controls for every layer.
+- Shared tempo control (60–200 BPM), play and stop.
+- Continuously looping four-bar arrangement.
+- General MIDI playback through Java's built-in MIDI API; no external sample packs are required.
+
+## Sound-bank note
+
+General MIDI sound banks vary between computers. Some percussion colours (such as congas, bongos, shaker, and tambourine) do not have consistent dedicated melodic patches in the standard General MIDI instrument list. JazzBox uses nearby built-in percussion-style patches as approximations for those layers. The main drum kit uses standard General MIDI percussion notes. The exact sound therefore depends on the synthesizer installed on the computer.
 
 ## Requirements
 
@@ -31,13 +34,11 @@ If your operating system does not provide a usable MIDI synthesizer, playback ma
 
 ## Project structure
 
-- `App` — JavaFX application, instrument management and transport/tempo controls.
-- `TrackView` — reusable instrument row with pattern, mute, solo, volume and remove controls.
-- `MusicEngine` — audio-engine interface used by the UI.
-- `MidiMusicEngine` — General MIDI sequence generation, track mixing controls and loop playback.
+- `App` — JavaFX interface, percussion-layer management, tempo and transport controls.
+- `TrackView` — reusable percussion row with pattern, mute, solo, volume and remove controls.
+- `MusicEngine` — audio-engine interface.
+- `MidiMusicEngine` — General MIDI percussion sequence generation, mixing controls and loop playback.
 
 ## Design
 
-The JavaFX interface depends on the `MusicEngine` interface rather than MIDI implementation details. This keeps the UI separate from the audio layer and makes it possible to replace or extend the playback implementation later.
-
-The four-bar patterns are generated as MIDI phrases in code. The starter parts share a C-minor/blues-oriented jazz-funk palette, with changing bass roots, chord colours and melodic movement across the bars. Optional brass parts add trumpet and trombone phrases; djembe and African drum parts use built-in General MIDI percussion-style patches as approximations because standard MIDI sound banks do not provide a dedicated djembe patch. Each instrument offers four distinct rhythmic or melodic approaches. The arrangement loops continuously until Stop is pressed.
+The application is focused entirely on rhythm. Each percussion layer has four distinct four-bar patterns that can be combined, muted, soloed, and mixed independently. The MIDI engine uses separate channels for each layer so the controls can work independently. Later, custom patterns supplied by the project author can be added to the pattern library.
