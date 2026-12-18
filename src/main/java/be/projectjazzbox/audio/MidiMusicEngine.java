@@ -8,6 +8,8 @@ import javax.sound.midi.Sequencer;
 import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Synthesizer;
 import javax.sound.midi.Track;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Drum-only engine. Every sound is sent through General MIDI percussion
@@ -15,7 +17,7 @@ import javax.sound.midi.Track;
  */
 public final class MidiMusicEngine implements MusicEngine {
     private static final int PPQ = 24, TICKS_PER_STEP = 6, TICKS_PER_BAR = 96;
-    private static final int BARS = 4, PATTERN_COUNT = 4, DRUM_CHANNEL = 9;
+    private static final int BARS = 4, DRUM_CHANNEL = 9;
     private static final String[] NAMES = {
             "drums", "congas", "bongos", "timbales", "cowbell & agogo",
             "shaker & tambourine", "taiko", "toms", "claves & woodblock"
@@ -24,6 +26,7 @@ public final class MidiMusicEngine implements MusicEngine {
     private final Sequencer sequencer;
     private final Synthesizer synthesizer;
     private final int[] selectedPatterns = new int[NAMES.length];
+    private final List<int[][]> customDrumPatterns = new ArrayList<>();
     private final int[] volumes = {100,100,100,100,100,100,100,100,100};
     private final boolean[] muted = new boolean[NAMES.length];
     private int soloTrack = -1;
@@ -52,8 +55,23 @@ public final class MidiMusicEngine implements MusicEngine {
 
     @Override public synchronized void setPattern(String instrument, int patternIndex) {
         int index = trackIndex(instrument);
-        selectedPatterns[index] = Math.floorMod(patternIndex, PATTERN_COUNT);
+        selectedPatterns[index] = Math.floorMod(patternIndex, patternCount(index));
         rebuildOrThrow();
+    }
+
+    @Override public synchronized int addCustomPattern(String instrument, int[][] hits) {
+        int index = trackIndex(instrument);
+        if (index != 0) throw new IllegalArgumentException("Custom step patterns are currently supported for the main drum kit.");
+        if (hits == null) throw new IllegalArgumentException("Pattern hits cannot be null.");
+        int[][] copy = new int[hits.length][];
+        for (int i = 0; i < hits.length; i++) {
+            if (hits[i] == null || hits[i].length != 4) throw new IllegalArgumentException("Each hit must contain step, note, velocity and duration.");
+            copy[i] = hits[i].clone();
+            if (copy[i][0] < 0 || copy[i][0] > 15 || copy[i][1] < 35 || copy[i][1] > 81 || copy[i][2] < 1 || copy[i][2] > 127 || copy[i][3] < 1 || copy[i][3] > 4)
+                throw new IllegalArgumentException("A custom drum hit is outside the supported range.");
+        }
+        customDrumPatterns.add(copy);
+        return 10 + customDrumPatterns.size() - 1;
     }
 
     @Override public synchronized void setMuted(String instrument, boolean value) {
@@ -113,7 +131,9 @@ public final class MidiMusicEngine implements MusicEngine {
         for (int part = 0; part < NAMES.length; part++) {
             if (muted[part] || (soloTrack != -1 && soloTrack != part)) continue;
             Track track = sequence.createTrack();
-            int[][] pattern = patternsFor(part, selectedPatterns[part]);
+            int[][] pattern = selectedPatterns[part] >= basePatternCount(part)
+                    ? customDrumPatterns.get(selectedPatterns[part] - basePatternCount(part))
+                    : patternsFor(part, selectedPatterns[part]);
             int volume = volumes[part];
             for (int bar = 0; bar < BARS; bar++) {
                 for (int[] hit : pattern) {
@@ -138,13 +158,25 @@ public final class MidiMusicEngine implements MusicEngine {
         sequencer.setLoopCount(Sequencer.LOOP_CONTINUOUSLY);
     }
 
+    private int patternCount(int part) { return basePatternCount(part) + (part == 0 ? customDrumPatterns.size() : 0); }
+
+    private static int basePatternCount(int part) { return part == 0 ? 10 : 4; }
+
     // Each entry is [sixteenth-note step, GM percussion note, velocity, duration in steps].
     private static int[][] patternsFor(int part, int pattern) {
         int[][][] kit = {
             {{0,36,112,2},{2,42,52,2},{4,42,62,2},{6,38,100,2},{8,36,94,2},{10,42,55,2},{12,42,68,2},{14,38,105,2}},
             {{0,36,110,2},{2,42,54,2},{3,38,92,2},{6,46,68,2},{7,36,84,2},{8,42,58,2},{11,38,106,2},{14,42,66,2}},
             {{0,36,115,2},{2,42,56,2},{4,42,64,2},{6,42,58,2},{8,38,112,2},{10,42,60,2},{12,36,96,2},{14,42,70,2}},
-            {{0,36,116,2},{2,51,58,2},{4,38,102,2},{5,42,52,2},{7,36,88,2},{8,46,66,2},{10,38,110,2},{12,36,96,2},{15,42,76,1}}
+            {{0,36,116,2},{2,51,58,2},{4,38,102,2},{5,42,52,2},{7,36,88,2},{8,46,66,2},{10,38,110,2},{12,36,96,2},{15,42,76,1}},
+            // Breakcore: fast kick/snare cuts, dense hats and displaced accents.
+            {{0,36,118,1},{1,42,52,1},{2,38,112,1},{3,42,48,1},{4,36,105,1},{5,42,56,1},{6,38,118,1},{7,46,62,1},{8,36,116,1},{9,42,50,1},{10,38,110,1},{11,42,58,1},{12,36,120,1},{13,42,54,1},{14,38,116,1},{15,46,72,1}},
+            {{0,36,120,1},{1,36,78,1},{2,42,48,1},{3,38,118,1},{4,42,52,1},{5,36,104,1},{6,38,112,1},{7,42,56,1},{8,36,120,1},{9,38,86,1},{10,42,48,1},{11,36,108,1},{12,38,120,1},{13,42,56,1},{14,36,112,1},{15,38,122,1}},
+            {{0,36,118,1},{2,42,50,1},{3,42,58,1},{4,38,116,1},{5,42,48,1},{6,36,112,1},{7,38,82,1},{8,36,120,1},{9,42,52,1},{10,38,118,1},{11,42,60,1},{12,36,110,1},{13,38,90,1},{14,42,54,1},{15,49,120,1}},
+            // Chaotic jazz: broken accents, tom conversations and explosive fills.
+            {{0,36,112,2},{2,42,48,1},{3,50,78,1},{5,38,108,2},{6,42,52,1},{7,47,82,1},{8,36,102,2},{10,51,74,1},{11,38,112,1},{13,45,86,1},{14,42,56,1},{15,49,116,1}},
+            {{0,36,116,2},{1,42,44,1},{3,38,106,1},{4,50,82,1},{6,42,50,1},{7,38,90,1},{8,36,108,1},{9,47,84,1},{10,42,52,1},{12,38,116,1},{13,45,92,1},{15,51,100,1}},
+            {{0,36,114,1},{2,38,108,1},{3,42,50,1},{5,49,112,1},{6,36,96,1},{7,50,84,1},{8,38,118,1},{10,42,54,1},{11,47,88,1},{12,36,110,1},{14,38,120,1},{15,45,94,1}}
         };
         int[][][] congas = {
             {{0,63,105,3},{3,64,72,2},{6,62,88,2},{8,63,98,3},{11,64,78,2},{14,62,90,2}},
