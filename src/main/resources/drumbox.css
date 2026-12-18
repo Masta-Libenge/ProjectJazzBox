@@ -43,3 +43,10 @@
 .slider .thumb { -fx-background-color: #f4c76b; }
 .check-box .box { -fx-background-color: #111720; -fx-border-color: #4a5669; -fx-border-radius: 4; -fx-background-radius: 4; }
 .check-box:selected .box { -fx-background-color: #f4c76b; }
+
+.live-drum-pads { -fx-padding: 6 0; }
+.live-drum-pad { -fx-background-color: #293344; -fx-border-color: #46546a; -fx-border-radius: 10; -fx-background-radius: 10; -fx-text-fill: #f4c76b; -fx-font-size: 15px; -fx-font-weight: 900; -fx-padding: 18 12; }
+.live-drum-pad:hover { -fx-background-color: #39475c; -fx-border-color: #f4c76b; }
+.key-map-item { -fx-alignment: center; -fx-background-color: #202633; -fx-background-radius: 8; -fx-padding: 8 10; }
+.key-map-item .label { -fx-text-fill: #9ba7b9; -fx-font-size: 9px; -fx-font-weight: bold; }
+.recording-status { -fx-text-fill: #f4c76b; -fx-font-size: 11px; -fx-font-weight: bold; }
