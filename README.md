@@ -9,19 +9,20 @@ DrumBox is a JavaFX rhythm-arrangement studio for building layered drum grooves 
 - Add congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko-style toms, toms, and claves & woodblock.
 - Adjust each layer's volume, mute or solo it, change its pattern, or remove it.
 - Set tempo from 60–220 BPM.
-- Play, pause, or stop the arrangement.
+- Play and pause the arrangement with one toggle.
 
 ## Pattern Lab
 
-- Create custom 16-step drum patterns with kick, snare, closed/open hi-hat, low tom, and crash rows.
-- Map keyboard keys to drum sounds and tap those keys to preview the sounds.
+- Record a live four-bar drum take by tapping your mapped keyboard keys or the on-screen drum pads.
+- Save the recorded take as a named pattern in the Groove Studio drum-kit pattern list.
+- Remap the six drum keys and hear each sound as you play it.
 - Save named patterns into the Groove Studio's drum-kit pattern list.
 - Delete custom patterns you no longer want.
 - Custom patterns are saved locally and reloaded when the app starts.
 
 ## Keyboard controls
 
-The Pattern Lab starts with these preview keys:
+The Pattern Lab starts with these drum keys:
 
 | Key | Drum |
 |---|---|
@@ -32,7 +33,7 @@ The Pattern Lab starts with these preview keys:
 | G | Low tom |
 | H | Crash |
 
-Click a key label in Pattern Lab, then press another key to remap it. Press Escape to cancel remapping.
+Start recording, then tap the mapped keys to capture a four-bar take. Click a key label in Pattern Lab, then press another key to remap it. Press Escape to cancel remapping.
 
 ## Audio
 
@@ -59,5 +60,5 @@ Custom patterns are stored in ~/.jazzbox/custom-drum-patterns.txt to preserve pa
 - App — JavaFX interface, groove studio, instrument picker, Pattern Lab, keyboard mapping, and custom pattern library.
 - TrackView — reusable percussion row with pattern, mute, solo, volume, and remove controls.
 - MusicEngine — audio-engine interface.
-- MidiMusicEngine — General MIDI drum sequence generation, pattern management, keyboard preview, mixing controls, and playback.
+- MidiMusicEngine — General MIDI drum sequence generation, pattern management, live four-bar take recording, keyboard preview, mixing controls, and playback.
 - drumbox.css — application theme.
