@@ -1,17 +1,19 @@
 # ProjectJazzBox
 
-ProjectJazzBox is a JavaFX desktop music-arrangement tool inspired by the pick-up-and-play feel of Incredibox. Build an energetic jazz-funk session by combining ready-made parts for drums, bass, piano, saxophone and electric guitar.
+ProjectJazzBox is a JavaFX desktop loop-station prototype. Play instrument pads, record a four-bar take, switch instruments, and layer performances into a jazz-funk loop.
 
-## Current features
+## Loop-station prototype
 
-- Four starter instrument tracks, with electric guitar and saxophone available to add to the session.
-- Add and remove optional instruments without deleting their sound engine support.
-- Three selectable patterns for each instrument.
-- Independent volume sliders, mute and solo controls.
-- A shared tempo control (60–200 BPM).
-- Play and stop controls.
-- A looping four-bar arrangement.
-- General MIDI playback through Java's built-in MIDI API. No external sample packs are required.
+- On-screen 8-pad instrument interface for drums, bass, piano, electric guitar and saxophone.
+- Record a live pad performance as a four-bar MIDI loop.
+- Record separate instrument layers; a new take replaces the previous take for that instrument.
+- Play all recorded layers together in sync.
+- Shared tempo control (70–160 BPM).
+- Mute or clear individual recorded layers.
+- Save and load sessions as `.jazzbox` files.
+- General MIDI playback through Java's built-in MIDI API; no external sample packs required.
+
+This is an intentionally small loop-station experiment, not a full DAW: it focuses on performing and layering short loops rather than arranging clips on a timeline or editing individual notes.
 
 ## Requirements
 
@@ -31,13 +33,10 @@ If your operating system does not provide a usable MIDI synthesizer, playback ma
 
 ## Project structure
 
-- `App` — JavaFX application, instrument management and transport/tempo controls.
-- `TrackView` — reusable instrument row with pattern, mute, solo, volume and remove controls.
-- `MusicEngine` — audio-engine interface used by the UI.
-- `MidiMusicEngine` — General MIDI sequence generation, track mixing controls and loop playback.
+- `App` — JavaFX pad interface, recording controls, layer list and session file dialogs.
+- `LoopStationEngine` — live MIDI pad playback, four-bar recording, synchronized looping, mixing and save/load.
+- `MidiMusicEngine` — the earlier preset-pattern arrangement prototype, retained on the `feature/playable-jazzbox` branch for comparison.
 
 ## Design
 
-The JavaFX interface depends on the `MusicEngine` interface rather than MIDI implementation details. This keeps the UI separate from the audio layer and makes it possible to replace or extend the playback implementation later.
-
-The starter patterns are generated as MIDI notes in code. The arrangement uses four bars and loops continuously until Stop is pressed.
+The prototype separates the JavaFX interface from MIDI playback and recording. MIDI note events are stored per instrument and replayed against a shared tempo and loop length. Session files store the tempo and note events, so the project can be reopened without audio recordings or external assets.
