@@ -24,6 +24,8 @@ public interface MusicEngine extends AutoCloseable {
 
     void play();
 
+    void pause();
+
     void stop();
 
     @Override
