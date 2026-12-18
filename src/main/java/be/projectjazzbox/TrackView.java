@@ -11,9 +11,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 
-/**
- * One instrument row with pattern, mute, solo and volume controls.
- */
+/** One instrument row with pattern, mix and remove controls. */
 public class TrackView extends HBox {
 
     private int selectedPhraseIndex;
@@ -21,19 +19,20 @@ public class TrackView extends HBox {
     private boolean muted;
     private boolean soloed;
 
-    public TrackView(String instrumentLabel, String instrumentKey, String[] phrases, MusicEngine musicEngine) {
+    public TrackView(String instrumentLabel, String instrumentKey, String[] phrases,
+                     MusicEngine musicEngine, Runnable onRemove) {
         if (phrases == null || phrases.length == 0) {
             throw new IllegalArgumentException("Each track needs at least one phrase.");
         }
         this.phrases = phrases.clone();
 
         setAlignment(Pos.CENTER_LEFT);
-        setSpacing(10);
-        setPadding(new Insets(13));
+        setSpacing(8);
+        setPadding(new Insets(12));
         setStyle("-fx-background-color: #262630; -fx-background-radius: 8;");
 
         Label instrument = new Label(instrumentLabel);
-        instrument.setMinWidth(112);
+        instrument.setMinWidth(105);
         instrument.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold; -fx-font-size: 11px;");
 
         Label phrase = new Label(this.phrases[0]);
@@ -46,9 +45,9 @@ public class TrackView extends HBox {
         volumeLabel.setStyle("-fx-text-fill: #92929e; -fx-font-size: 10px;");
 
         Slider volumeSlider = new Slider(0, 100, 100);
-        volumeSlider.setPrefWidth(88);
-        volumeSlider.setMinWidth(70);
-        volumeSlider.setMaxWidth(100);
+        volumeSlider.setPrefWidth(78);
+        volumeSlider.setMinWidth(58);
+        volumeSlider.setMaxWidth(90);
         volumeSlider.setBlockIncrement(5);
         volumeSlider.setTooltip(new Tooltip("Instrument volume"));
         volumeSlider.valueProperty().addListener((obs, oldValue, newValue) ->
@@ -71,26 +70,35 @@ public class TrackView extends HBox {
             styleToggleButton(soloButton, soloed);
         });
 
-        Button nextButton = new Button("NEXT →");
-        nextButton.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
-                + "-fx-padding: 7 10 7 10; -fx-background-radius: 5;");
+        Button nextButton = new Button("NEXT");
+        styleActionButton(nextButton);
         nextButton.setOnAction(event -> {
             selectedPhraseIndex = (selectedPhraseIndex + 1) % this.phrases.length;
             phrase.setText(this.phrases[selectedPhraseIndex]);
             musicEngine.setPattern(instrumentKey, selectedPhraseIndex);
         });
 
+        Button removeButton = new Button("×");
+        removeButton.setTooltip(new Tooltip("Remove this instrument from the session"));
+        removeButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a9a9b5; "
+                + "-fx-font-size: 17px; -fx-padding: 2 6 2 6;");
+        removeButton.setOnAction(event -> onRemove.run());
+
         getChildren().addAll(instrument, phrase, spacer, volumeLabel, volumeSlider,
-                muteButton, soloButton, nextButton);
+                muteButton, soloButton, nextButton, removeButton);
     }
 
     private static void styleToggleButton(Button button, boolean active) {
         if (active) {
             button.setStyle("-fx-background-color: #d69b42; -fx-text-fill: #17171d; "
-                    + "-fx-font-weight: bold; -fx-padding: 7 9 7 9; -fx-background-radius: 5;");
+                    + "-fx-font-weight: bold; -fx-padding: 7 8 7 8; -fx-background-radius: 5;");
         } else {
-            button.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
-                    + "-fx-padding: 7 9 7 9; -fx-background-radius: 5;");
+            styleActionButton(button);
         }
+    }
+
+    private static void styleActionButton(Button button) {
+        button.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
+                + "-fx-padding: 7 8 7 8; -fx-background-radius: 5;");
     }
 }
