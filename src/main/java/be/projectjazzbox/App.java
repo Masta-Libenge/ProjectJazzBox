@@ -54,6 +54,8 @@ public class App extends Application {
     private Tab patternTab;
     private VBox patternLibrary;
     private Label toast;
+    private PauseTransition toastPause;
+    private FadeTransition toastFade;
     private boolean playing;
     private final Set<String> activeInstruments = new HashSet<>();
     private final List<CustomPattern> customPatterns = new ArrayList<>();
@@ -544,14 +546,15 @@ public class App extends Application {
         toast.setText(message);
         toast.setManaged(true);
         toast.setOpacity(1);
-        PauseTransition wait = new PauseTransition(Duration.seconds(2.2));
-        FadeTransition fade = new FadeTransition(Duration.millis(450), toast);
-        fade.setFromValue(1);
-        fade.setToValue(0);
-        wait.setOnFinished(event -> fade.playFromStart());
-        fade.setOnFinished(event -> fade.playFromStart());
-        fade.setOnFinished(event -> fade.playFromStart());
-        wait.playFromStart();
+        if (toastPause != null) toastPause.stop();
+        if (toastFade != null) toastFade.stop();
+        toastPause = new PauseTransition(Duration.seconds(2.2));
+        toastFade = new FadeTransition(Duration.millis(450), toast);
+        toastFade.setFromValue(1);
+        toastFade.setToValue(0);
+        toastFade.setOnFinished(event -> toast.setManaged(false));
+        toastPause.setOnFinished(event -> toastFade.playFromStart());
+        toastPause.playFromStart();
     }
 
     private void showAudioError(Stage stage, MidiUnavailableException exception) {
