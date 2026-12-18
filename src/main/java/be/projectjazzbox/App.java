@@ -139,6 +139,7 @@ public class App extends Application {
 
     private void buildPadsInto(GridPane grid) {
         grid.getChildren().clear();
+        grid.getColumnConstraints().clear();
         String instrument = instrumentPicker == null ? "Drums" : instrumentPicker.getValue();
         int[][] drumNotes = {{36},{38},{42},{46},{37},{49},{45},{39}};
         int[] scale = {48,50,51,53,55,58,60,63};
