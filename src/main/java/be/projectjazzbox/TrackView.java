@@ -77,6 +77,10 @@ public class TrackView extends HBox {
             if (soloed) soloButton.getStyleClass().add("button-active");
         });
 
+        Button previousButton = new Button("‹  PREV");
+        previousButton.getStyleClass().add("small-button");
+        previousButton.setOnAction(event -> selectPhrase((selectedPhraseIndex - 1 + phrases.size()) % phrases.size()));
+
         Button nextButton = new Button("NEXT  ›");
         nextButton.getStyleClass().add("small-button");
         nextButton.setOnAction(event -> selectPhrase((selectedPhraseIndex + 1) % phrases.size()));
@@ -87,7 +91,7 @@ public class TrackView extends HBox {
         removeButton.setOnAction(event -> onRemove.run());
 
         getChildren().addAll(instrument, phraseLabel, spacer, volumeLabel, volumeSlider,
-                muteButton, soloButton, nextButton, removeButton);
+                muteButton, soloButton, previousButton, nextButton, removeButton);
     }
 
     private void selectPhrase(int index) {
