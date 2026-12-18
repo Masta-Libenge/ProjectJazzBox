@@ -111,7 +111,7 @@ public class App extends Application {
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
         Scene scene = new Scene(root, 1020, 790);
-        scene.getStylesheets().add("data:text/css," + stylesheet().replace(" ", "%20").replace("#", "%23").replace("\n", "%0A").replace("{", "%7B").replace("}", "%7D").replace(":", "%3A").replace(";", "%3B").replace(",", "%2C").replace("(", "%28").replace(")", "%29").replace("-", "%2D"));
+        scene.getStylesheets().add(getClass().getResource("/drumbox.css").toExternalForm());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> handlePatternKey(event));
         stage.setTitle("DrumBox — Drum Arrangement Studio");
         stage.setMinWidth(900);
@@ -300,7 +300,7 @@ public class App extends Application {
             event.consume();
             return;
         }
-        if (event.getCode() == KeyCode.TAB || event.getCode().isModifierKey()) return;
+        if (event.getCode() == KeyCode.TAB || event.getCode().isModifierKey()) return;\n        if (remappingRow < 0 && tabs.getScene().getFocusOwner() instanceof TextField) return;
         if (remappingRow >= 0) {
             int row = remappingRow;
             keyMap.entrySet().removeIf(entry -> entry.getValue() == row);
@@ -485,7 +485,7 @@ public class App extends Application {
     }
 
     private Path customPatternFile() {
-        return Path.of(System.getProperty("user.home"), ".drumbox", "custom-drum-patterns.txt");
+        return Path.of(System.getProperty("user.home"), ".jazzbox", "custom-drum-patterns.txt");
     }
 
     private void loadCustomPatterns() {
@@ -549,56 +549,6 @@ public class App extends Application {
         fade.setOnFinished(event -> fade.playFromStart());
         fade.setOnFinished(event -> fade.playFromStart());
         wait.playFromStart();
-    }
-
-    private static String stylesheet() {
-        return """
-            .root { -fx-font-family: "Segoe UI"; }
-            .app-root, .dialog-root { -fx-background-color: #11131a; }
-            .brand-title { -fx-font-size: 34px; -fx-font-weight: 900; -fx-text-fill: #f4c76b; -fx-letter-spacing: 3px; }
-            .brand-subtitle, .section-kicker { -fx-text-fill: #8d96a8; -fx-font-size: 10px; -fx-font-weight: bold; -fx-letter-spacing: 2px; }
-            .section-title, .dialog-title { -fx-text-fill: #f4c76b; -fx-font-size: 14px; -fx-font-weight: bold; }
-            .section-copy, .muted-label { -fx-text-fill: #9099aa; -fx-font-size: 11px; }
-            .bpm-value { -fx-text-fill: #f4c76b; -fx-font-size: 14px; -fx-font-weight: bold; }
-            .panel { -fx-background-color: #1b202b; -fx-background-radius: 12; -fx-padding: 18; -fx-border-color: #2a3241; -fx-border-radius: 12; }
-            .track-card { -fx-background-color: #202633; -fx-background-radius: 10; -fx-border-color: #2d3747; -fx-border-radius: 10; }
-            .track-name { -fx-text-fill: #f4c76b; -fx-font-size: 11px; -fx-font-weight: bold; }
-            .track-pattern, .library-name { -fx-text-fill: #e6eaf1; -fx-font-size: 12px; }
-            .track-scroll, .pattern-scroll { -fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent; }
-            .track-scroll > .viewport, .pattern-scroll > .viewport { -fx-background-color: transparent; }
-            .track-list { -fx-padding: 2 4 2 2; }
-            .drumbox-tabs { -fx-background-color: transparent; }
-            .drumbox-tabs .tab-header-area .tab-header-background { -fx-background-color: transparent; }
-            .drumbox-tabs .tab { -fx-background-color: #202633; -fx-background-radius: 8 8 0 0; -fx-padding: 9 18 9 18; }
-            .drumbox-tabs .tab:selected { -fx-background-color: #f4c76b; }
-            .drumbox-tabs .tab .tab-label { -fx-text-fill: #aeb7c6; -fx-font-weight: bold; -fx-font-size: 10px; }
-            .drumbox-tabs .tab:selected .tab-label { -fx-text-fill: #151922; }
-            .primary-button { -fx-background-color: #f4c76b; -fx-text-fill: #171a20; -fx-font-weight: bold; -fx-background-radius: 7; -fx-padding: 10 16; }
-            .primary-button:hover, .transport-play:hover, .add-circle:hover { -fx-background-color: #ffda88; }
-            .secondary-button, .small-button { -fx-background-color: #303949; -fx-text-fill: #e6eaf1; -fx-font-weight: bold; -fx-background-radius: 7; -fx-padding: 8 11; }
-            .button-active { -fx-background-color: #f4c76b; -fx-text-fill: #171a20; }
-            .icon-button { -fx-background-color: transparent; -fx-text-fill: #aeb7c6; -fx-font-size: 20px; }
-            .transport-panel { -fx-background-color: #1b202b; -fx-background-radius: 12; -fx-padding: 14; }
-            .transport-play { -fx-background-color: #f4c76b; -fx-text-fill: #151922; -fx-font-size: 18px; -fx-font-weight: bold; -fx-min-width: 52px; -fx-min-height: 46px; -fx-background-radius: 9; }
-            .toast { -fx-background-color: #263b32; -fx-text-fill: #a7efc5; -fx-padding: 10 16; -fx-background-radius: 8; -fx-font-weight: bold; }
-            .pattern-name-field, .text-field { -fx-background-color: #111720; -fx-text-fill: #e6eaf1; -fx-prompt-text-fill: #657184; -fx-border-color: #354052; -fx-border-radius: 7; -fx-background-radius: 7; -fx-padding: 10; }
-            .step-grid { -fx-padding: 8 2; }
-            .grid-header, .step-number { -fx-text-fill: #8290a4; -fx-font-size: 9px; -fx-font-weight: bold; }
-            .drum-row-name { -fx-text-fill: #f4c76b; -fx-font-size: 10px; -fx-font-weight: bold; -fx-min-width: 94px; }
-            .step-hit { -fx-padding: 2; }
-            .step-hit .box { -fx-background-color: #111720; -fx-border-color: #4a5669; -fx-border-radius: 4; -fx-background-radius: 4; -fx-min-width: 16px; -fx-min-height: 16px; }
-            .step-hit:selected .box { -fx-background-color: #f4c76b; -fx-border-color: #f4c76b; }
-            .step-hit:selected .mark { -fx-background-color: #171a20; }
-            .key-map-button { -fx-background-color: #344154; -fx-text-fill: #f4c76b; -fx-font-weight: bold; -fx-min-width: 34px; -fx-background-radius: 5; }
-            .mapping-hint { -fx-text-fill: #8793a6; -fx-font-size: 10px; }
-            .library-row, .instrument-option { -fx-background-color: #202633; -fx-background-radius: 8; -fx-padding: 11; }
-            .danger-button { -fx-background-color: #4b2b31; -fx-text-fill: #ffb6b6; -fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 6; }
-            .add-circle { -fx-background-color: #f4c76b; -fx-text-fill: #171a20; -fx-font-size: 16px; -fx-font-weight: bold; -fx-min-width: 34px; -fx-min-height: 34px; -fx-background-radius: 18; }
-            .slider .track { -fx-background-color: #394354; }
-            .slider .thumb { -fx-background-color: #f4c76b; }
-            .check-box .box { -fx-background-color: #111720; -fx-border-color: #4a5669; -fx-border-radius: 4; -fx-background-radius: 4; }
-            .check-box:selected .box { -fx-background-color: #f4c76b; }
-            """;
     }
 
     private void showAudioError(Stage stage, MidiUnavailableException exception) {
