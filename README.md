@@ -7,13 +7,13 @@ ProjectJazzBox is a JavaFX drum-arrangement studio. Combine ready-made drum groo
 - Drum kit as the starting part, with optional congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko-style tom patterns, toms, and claves & woodblock.
 - Built-in funk, broken-beat, breakcore-inspired, and chaotic-jazz-inspired drum patterns.
 - Custom 16-step pattern editor with kick, snare, closed/open hi-hat, low tom, and crash rows.
-- Saved custom patterns are added to the drum-kit pattern rotation for the current app session.
+- Saved custom patterns are added to the drum-kit pattern rotation and stored locally between app sessions.
 - Independent volume, mute, solo, and remove controls for percussion layers.
 - Shared tempo control (60–200 BPM), play and stop.
 - Continuously looping four-bar arrangement.
 - General MIDI playback through Java's built-in MIDI API; no external sample packs are required.
 
-## MIDI note note
+## MIDI notes
 
 All sounds are sent through General MIDI percussion channel 10. The extra Taiko option uses available tom sounds as an approximation because standard General MIDI does not define a dedicated Taiko sample. Exact drum timbres depend on the synthesizer installed on the computer.
 
