@@ -528,6 +528,16 @@ public class App extends Application {
                                 Integer.parseInt(values[2]), Integer.parseInt(values[3])});
                     }
                     if (name.isBlank() || hits.isEmpty()) continue;
+                    // Older saved patterns were one-bar loops repeated four times.
+                    if (hits.stream().allMatch(hit -> hit[0] >= 0 && hit[0] < 16)) {
+                        List<int[]> expanded = new ArrayList<>();
+                        for (int bar = 0; bar < 4; bar++) {
+                            for (int[] hit : hits) {
+                                expanded.add(new int[]{hit[0] + bar * 16, hit[1], hit[2], hit[3]});
+                            }
+                        }
+                        hits = expanded;
+                    }
                     int[][] patternHits = hits.toArray(new int[0][]);
                     musicEngine.addCustomPattern("drums", patternHits);
                     customPatterns.add(new CustomPattern(name, patternHits));
