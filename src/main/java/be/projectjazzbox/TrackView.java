@@ -10,12 +10,14 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import java.util.ArrayList;
+import java.util.List;
 
 /** One instrument row with pattern, mix and remove controls. */
 public class TrackView extends HBox {
 
     private int selectedPhraseIndex;
-    private final String[] phrases;
+    private final List<String> phrases;
     private boolean muted;
     private boolean soloed;
 
@@ -24,7 +26,7 @@ public class TrackView extends HBox {
         if (phrases == null || phrases.length == 0) {
             throw new IllegalArgumentException("Each track needs at least one phrase.");
         }
-        this.phrases = phrases.clone();
+        this.phrases = new ArrayList<>(java.util.Arrays.asList(phrases));
 
         setAlignment(Pos.CENTER_LEFT);
         setSpacing(8);
@@ -73,7 +75,7 @@ public class TrackView extends HBox {
         Button nextButton = new Button("NEXT");
         styleActionButton(nextButton);
         nextButton.setOnAction(event -> {
-            selectedPhraseIndex = (selectedPhraseIndex + 1) % this.phrases.length;
+            selectedPhraseIndex = (selectedPhraseIndex + 1) % this.phrases.size();
             phrase.setText(this.phrases[selectedPhraseIndex]);
             musicEngine.setPattern(instrumentKey, selectedPhraseIndex);
         });
@@ -86,6 +88,25 @@ public class TrackView extends HBox {
 
         getChildren().addAll(instrument, phrase, spacer, volumeLabel, volumeSlider,
                 muteButton, soloButton, nextButton, removeButton);
+    }
+
+    /** Adds a newly created phrase and immediately selects it. */
+    public void addPhrase(String phraseName) {
+        if (phraseName == null || phraseName.isBlank()) return;
+        phrases.add(phraseName.trim());
+        selectedPhraseIndex = phrases.size() - 1;
+        Label phraseLabel = (Label) getChildren().get(1);
+        phraseLabel.setText(phrases.get(selectedPhraseIndex));
+        // The engine's custom drum patterns are appended after the ten built-in kit grooves.
+        int customIndex = 10 + (phrases.size() - 11);
+        // The callback is supplied by the owning app when a custom pattern is saved.
+        if (patternSelection != null) patternSelection.accept(customIndex);
+    }
+
+    private java.util.function.IntConsumer patternSelection;
+
+    public void setPatternSelection(java.util.function.IntConsumer selection) {
+        this.patternSelection = selection;
     }
 
     private static void styleToggleButton(Button button, boolean active) {
