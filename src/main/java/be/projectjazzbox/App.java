@@ -300,7 +300,8 @@ public class App extends Application {
             event.consume();
             return;
         }
-        if (event.getCode() == KeyCode.TAB || event.getCode().isModifierKey()) return;\n        if (remappingRow < 0 && tabs.getScene().getFocusOwner() instanceof TextField) return;
+        if (event.getCode() == KeyCode.TAB || event.getCode().isModifierKey()) return;
+        if (remappingRow < 0 && tabs.getScene().getFocusOwner() instanceof TextField) return;
         if (remappingRow >= 0) {
             int row = remappingRow;
             keyMap.entrySet().removeIf(entry -> entry.getValue() == row);
