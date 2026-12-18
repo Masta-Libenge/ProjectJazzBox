@@ -509,10 +509,13 @@ public class App extends Application {
             tracks.getChildren().remove(row[0]);
             activeInstruments.remove(key);
         });
+        // Every percussion layer has its own four built-in patterns in MidiMusicEngine.
+        // Keep the drum-kit reference for the custom-pattern library, but wire pattern
+        // selection for every instrument so PREV/NEXT changes the actual MIDI phrase.
         if ("drums".equals(key)) {
             mainDrumTrack = row[0];
-            row[0].setPatternSelection(index -> musicEngine.setPattern(key, index));
         }
+        row[0].setPatternSelection(index -> musicEngine.setPattern(key, index));
         tracks.getChildren().add(row[0]);
     }
 
