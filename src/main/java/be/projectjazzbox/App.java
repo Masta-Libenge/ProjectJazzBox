@@ -111,7 +111,7 @@ public class App extends Application {
         toast.setOpacity(0);
         toast.setManaged(false);
 
-        VBox root = new VBox(18, title, subtitle, tabs, toast);
+        VBox root = new VBox(18, title, tabs, toast);
         root.setPadding(new Insets(28, 32, 24, 32));
         root.getStyleClass().add("app-root");
         VBox.setVgrow(tabs, Priority.ALWAYS);
