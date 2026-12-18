@@ -92,14 +92,19 @@ public class TrackView extends HBox {
 
     /** Adds a newly created phrase and immediately selects it. */
     public void addPhrase(String phraseName) {
+        addPhrase(phraseName, true);
+    }
+
+    /** Adds a phrase without changing the currently selected groove when loading the library. */
+    public void addPhrase(String phraseName, boolean select) {
         if (phraseName == null || phraseName.isBlank()) return;
         phrases.add(phraseName.trim());
+        if (!select) return;
         selectedPhraseIndex = phrases.size() - 1;
         Label phraseLabel = (Label) getChildren().get(1);
         phraseLabel.setText(phrases.get(selectedPhraseIndex));
         // The engine's custom drum patterns are appended after the ten built-in kit grooves.
         int customIndex = 10 + (phrases.size() - 11);
-        // The callback is supplied by the owning app when a custom pattern is saved.
         if (patternSelection != null) patternSelection.accept(customIndex);
     }
 
