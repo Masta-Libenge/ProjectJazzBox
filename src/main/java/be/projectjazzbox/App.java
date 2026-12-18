@@ -8,10 +8,13 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -24,6 +27,7 @@ import java.util.Set;
 public class App extends Application {
     private MusicEngine musicEngine;
     private VBox tracks;
+    private TrackView mainDrumTrack;
     private final Set<String> activeInstruments = new HashSet<>();
 
     private static final String[] PERCUSSION = {
@@ -76,7 +80,7 @@ public class App extends Application {
         trackScroll.setStyle("-fx-background: #191920; -fx-background-color: #191920;");
 
         addTrack("DRUM KIT", "drums",
-                new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive"});
+                new String[]{"Funk pocket", "Broken beat", "Half-time stomp", "Fusion drive", "Breakcore: chopped blast", "Breakcore: double-time panic", "Breakcore: fractured rush", "Chaotic jazz: odd accents", "Chaotic jazz: tom conversation", "Chaotic jazz: explosive ensemble"});
 
         ComboBox<String> instrumentPicker = new ComboBox<>();
         instrumentPicker.getItems().addAll(PERCUSSION);
@@ -95,7 +99,11 @@ public class App extends Application {
             addTrack(choice.toUpperCase(), key, patterns);
             instrumentPicker.getSelectionModel().clearSelection();
         });
-        HBox addControls = new HBox(10, instrumentPicker, addButton);
+        Button createPatternButton = new Button("＋ CREATE YOUR PATTERN");
+        createPatternButton.setStyle("-fx-background-color: #d69b42; -fx-text-fill: #17171d; "
+                + "-fx-font-weight: bold; -fx-padding: 9 12 9 12; -fx-background-radius: 5;");
+        createPatternButton.setOnAction(event -> openPatternEditor());
+        HBox addControls = new HBox(10, instrumentPicker, addButton, createPatternButton);
         addControls.setAlignment(Pos.CENTER_LEFT);
 
         Button playButton = new Button("▶   PLAY GROOVE");
@@ -151,7 +159,96 @@ public class App extends Application {
             tracks.getChildren().remove(row[0]);
             activeInstruments.remove(key);
         });
+        if ("drums".equals(key)) {
+            mainDrumTrack = row[0];
+            row[0].setPatternSelection(index -> musicEngine.setPattern(key, index));
+        }
         tracks.getChildren().add(row[0]);
+    }
+
+    private void openPatternEditor() {
+        Stage editor = new Stage();
+        editor.setTitle("JazzBox — Custom Drum Pattern");
+        Label heading = new Label("CREATE A DRUM PATTERN");
+        heading.setStyle("-fx-text-fill: #f4c76b; -fx-font-size: 22px; -fx-font-weight: bold;");
+        Label instructions = new Label("Switch hits on or off across 16 steps. Your pattern repeats over four bars.");
+        instructions.setStyle("-fx-text-fill: #a9a9b5;");
+
+        TextField nameField = new TextField();
+        nameField.setPromptText("Pattern name (e.g. Broken breakbeat)");
+        nameField.setPrefWidth(300);
+
+        String[] rowNames = {"KICK", "SNARE", "CLOSED HAT", "OPEN HAT", "LOW TOM", "CRASH"};
+        int[] midiNotes = {36, 38, 42, 46, 45, 49};
+        CheckBox[][] steps = new CheckBox[rowNames.length][16];
+        GridPane grid = new GridPane();
+        grid.setHgap(5);
+        grid.setVgap(9);
+        grid.add(new Label("DRUM"), 0, 0);
+        for (int step = 0; step < 16; step++) {
+            Label number = new Label(String.valueOf(step + 1));
+            number.setStyle("-fx-text-fill: #a9a9b5; -fx-font-size: 10px;");
+            grid.add(number, step + 1, 0);
+        }
+        for (int row = 0; row < rowNames.length; row++) {
+            Label rowLabel = new Label(rowNames[row]);
+            rowLabel.setMinWidth(92);
+            rowLabel.setStyle("-fx-text-fill: #f4c76b; -fx-font-size: 10px; -fx-font-weight: bold;");
+            grid.add(rowLabel, 0, row + 1);
+            for (int step = 0; step < 16; step++) {
+                CheckBox hit = new CheckBox();
+                hit.setStyle("-fx-mark-color: #191920;");
+                steps[row][step] = hit;
+                grid.add(hit, step + 1, row + 1);
+            }
+        }
+
+        Button clearButton = new Button("CLEAR");
+        clearButton.setOnAction(event -> {
+            for (CheckBox[] row : steps) for (CheckBox hit : row) hit.setSelected(false);
+        });
+        Button saveButton = new Button("SAVE PATTERN");
+        saveButton.setStyle("-fx-background-color: #d69b42; -fx-text-fill: #17171d; -fx-font-weight: bold;");
+        Label feedback = new Label("Saved patterns are added to the DRUM KIT pattern rotation.");
+        feedback.setStyle("-fx-text-fill: #92929e; -fx-font-size: 11px;");
+        saveButton.setOnAction(event -> {
+            String patternName = nameField.getText() == null ? "" : nameField.getText().trim();
+            if (patternName.isEmpty()) {
+                feedback.setText("Give your pattern a name first.");
+                return;
+            }
+            java.util.List<int[]> hits = new java.util.ArrayList<>();
+            for (int row = 0; row < rowNames.length; row++) {
+                for (int step = 0; step < 16; step++) {
+                    if (steps[row][step].isSelected()) {
+                        int velocity = row == 0 || row == 1 ? 108 : 76;
+                        hits.add(new int[]{step, midiNotes[row], velocity, 1});
+                    }
+                }
+            }
+            if (hits.isEmpty()) {
+                feedback.setText("Add at least one drum hit before saving.");
+                return;
+            }
+            try {
+                musicEngine.addCustomPattern("drums", hits.toArray(new int[0][]));
+                if (mainDrumTrack != null) mainDrumTrack.addPhrase(patternName);
+                feedback.setText("Saved and added to the DRUM KIT patterns.");
+                editor.close();
+            } catch (RuntimeException exception) {
+                feedback.setText("Couldn't save pattern: " + exception.getMessage());
+            }
+        });
+
+        HBox actions = new HBox(10, clearButton, saveButton);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        VBox content = new VBox(16, heading, instructions, nameField, grid, actions, feedback);
+        content.setPadding(new Insets(24));
+        content.setStyle("-fx-background-color: #191920;");
+        Scene scene = new Scene(content, 760, 390);
+        editor.setScene(scene);
+        editor.setResizable(false);
+        editor.show();
     }
 
     private void showAudioError(Stage stage, MidiUnavailableException exception) {
