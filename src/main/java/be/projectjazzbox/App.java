@@ -128,7 +128,7 @@ public class App extends Application {
     }
 
     private VBox buildGrooveStudio() {
-        Label intro = new Label("have fun!");
+        Label intro = new Label("Have fun!");
         intro.getStyleClass().add("section-copy");
 
         Label tempoLabel = new Label("TEMPO");
@@ -262,8 +262,11 @@ public class App extends Application {
         });
         Button saveButton = new Button("＋  SAVE TAKE");
         saveButton.getStyleClass().add("primary-button");
+        saveButton.setVisible(false);
+        saveButton.setManaged(false);
         saveButton.setOnAction(event -> savePattern(nameField));
         HBox recordActions = new HBox(10, recordButton, saveButton);
+        recordButton.setUserData(saveButton);
         recordActions.setAlignment(Pos.CENTER_LEFT);
 
         Label libraryTitle = new Label("YOUR PATTERNS");
@@ -308,7 +311,10 @@ public class App extends Application {
         if (!recording) return;
         recording = false;
         if (recordingTimer != null) recordingTimer.stop();
-        recordButton.setText("●  RECORD AGAIN");
+        recordButton.setText("↻  RETAKE");
+        Button saveButton = (Button) recordButton.getUserData();
+        saveButton.setVisible(true);
+        saveButton.setManaged(true);
         recordingStatus.setText("TAKE CAPTURED — " + recordedHits.size() + " hits. Name it and save.");
     }
 
@@ -385,6 +391,9 @@ public class App extends Application {
             recordedHits.clear();
             recordingStatus.setText("READY — start recording, then play the keys.");
             recordButton.setText("●  START RECORDING");
+            Button saveButton = (Button) recordButton.getUserData();
+            saveButton.setVisible(false);
+            saveButton.setManaged(false);
             showToast("✓  " + name + " added to your drum patterns");
         } catch (RuntimeException | IOException exception) {
             showToast("Couldn't save pattern: " + exception.getMessage());
