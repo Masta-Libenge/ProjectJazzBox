@@ -129,6 +129,10 @@ public final class MidiMusicEngine implements MusicEngine {
         }
     }
 
+    @Override public synchronized void pause() {
+        sequencer.stop();
+    }
+
     @Override public synchronized void stop() {
         sequencer.stop();
         sequencer.setTickPosition(0);
