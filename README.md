@@ -1,20 +1,21 @@
 # ProjectJazzBox
 
-ProjectJazzBox is a JavaFX drum-arrangement studio. Build a layered, high-energy groove by combining ready-made four-bar patterns from a drum kit and a collection of drum and percussion parts.
+ProjectJazzBox is a JavaFX drum-arrangement studio. Combine ready-made drum grooves, layer percussion, or create your own step-sequenced drum patterns.
 
 ## Current features
 
-- Drum kit as the starting part.
-- Optional congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko, toms, and claves & woodblock.
-- Four selectable multi-bar patterns per percussion part.
-- Independent volume, mute, solo, and remove controls for every layer.
+- Drum kit as the starting part, with optional congas, bongos, timbales, cowbell & agogo, shaker & tambourine, taiko-style tom patterns, toms, and claves & woodblock.
+- Built-in funk, broken-beat, breakcore-inspired, and chaotic-jazz-inspired drum patterns.
+- Custom 16-step pattern editor with kick, snare, closed/open hi-hat, low tom, and crash rows.
+- Saved custom patterns are added to the drum-kit pattern rotation for the current app session.
+- Independent volume, mute, solo, and remove controls for percussion layers.
 - Shared tempo control (60–200 BPM), play and stop.
 - Continuously looping four-bar arrangement.
 - General MIDI playback through Java's built-in MIDI API; no external sample packs are required.
 
-## Sound-bank note
+## MIDI note note
 
-General MIDI sound banks vary between computers. Some percussion colours (such as congas, bongos, shaker, and tambourine) do not have consistent dedicated melodic patches in the standard General MIDI instrument list. JazzBox uses nearby built-in percussion-style patches as approximations for those layers. The main drum kit uses standard General MIDI percussion notes. The exact sound therefore depends on the synthesizer installed on the computer.
+All sounds are sent through General MIDI percussion channel 10. The extra Taiko option uses available tom sounds as an approximation because standard General MIDI does not define a dedicated Taiko sample. Exact drum timbres depend on the synthesizer installed on the computer.
 
 ## Requirements
 
@@ -34,11 +35,11 @@ If your operating system does not provide a usable MIDI synthesizer, playback ma
 
 ## Project structure
 
-- `App` — JavaFX interface, percussion-layer management, tempo and transport controls.
-- `TrackView` — reusable percussion row with pattern, mute, solo, volume and remove controls.
+- `App` — JavaFX interface, percussion-layer management, tempo, transport, and custom pattern editor.
+- `TrackView` — reusable percussion row with pattern, mute, solo, volume, and remove controls.
 - `MusicEngine` — audio-engine interface.
-- `MidiMusicEngine` — General MIDI percussion sequence generation, mixing controls and loop playback.
+- `MidiMusicEngine` — General MIDI percussion sequence generation, custom patterns, mixing controls, and loop playback.
 
 ## Design
 
-The application is focused entirely on rhythm. Each percussion layer has four distinct four-bar patterns that can be combined, muted, soloed, and mixed independently. The MIDI engine uses separate channels for each layer so the controls can work independently. Later, custom patterns supplied by the project author can be added to the pattern library.
+The application is focused entirely on rhythm. Its preset grooves draw on funk, breakcore-style rhythmic density, and the unpredictable accents and fills of chaotic jazz drumming. The step editor lets the user create a 16-step phrase from individual drum hits and add it to the built-in pattern rotation.
