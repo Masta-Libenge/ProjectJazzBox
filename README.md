@@ -9,7 +9,7 @@ ProjectJazzBox is a JavaFX drum-arrangement studio. Combine ready-made drum groo
 - Custom 16-step pattern editor with kick, snare, closed/open hi-hat, low tom, and crash rows.
 - Saved custom patterns are added to the drum-kit pattern rotation and stored locally between app sessions.
 - Independent volume, mute, solo, and remove controls for percussion layers.
-- Shared tempo control (60–200 BPM), play and stop.
+- Shared tempo control (60–220 BPM), play and stop.
 - Continuously looping four-bar arrangement.
 - General MIDI playback through Java's built-in MIDI API; no external sample packs are required.
 
