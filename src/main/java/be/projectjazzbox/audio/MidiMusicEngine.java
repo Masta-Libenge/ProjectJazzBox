@@ -2,6 +2,8 @@ package be.projectjazzbox.audio;
 
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MidiSystem;
+import javax.sound.midi.Receiver;
+import javax.sound.midi.ShortMessage;
 import javax.sound.midi.MidiUnavailableException;
 import javax.sound.midi.Sequence;
 import javax.sound.midi.Sequencer;
@@ -25,6 +27,7 @@ public final class MidiMusicEngine implements MusicEngine {
 
     private final Sequencer sequencer;
     private final Synthesizer synthesizer;
+    private final Receiver previewReceiver;
     private final int[] selectedPatterns = new int[NAMES.length];
     private final List<int[][]> customDrumPatterns = new ArrayList<>();
     private final int[] volumes = {100,100,100,100,100,100,100,100,100};
@@ -37,6 +40,7 @@ public final class MidiMusicEngine implements MusicEngine {
         synthesizer = MidiSystem.getSynthesizer();
         synthesizer.open();
         sequencer.getTransmitter().setReceiver(synthesizer.getReceiver());
+        previewReceiver = synthesizer.getReceiver();
         sequencer.open();
         // Only the main drum kit is active when the app launches.
         for (int i = 1; i < muted.length; i++) muted[i] = true;
@@ -72,6 +76,31 @@ public final class MidiMusicEngine implements MusicEngine {
         }
         customDrumPatterns.add(copy);
         return 10 + customDrumPatterns.size() - 1;
+    }
+
+    @Override public synchronized void removeCustomPattern(int customPatternIndex) {
+        if (customPatternIndex < 0 || customPatternIndex >= customDrumPatterns.size())
+            throw new IllegalArgumentException("Unknown custom pattern.");
+        int engineIndex = basePatternCount(0) + customPatternIndex;
+        customDrumPatterns.remove(customPatternIndex);
+        if (selectedPatterns[0] == engineIndex) selectedPatterns[0] = 0;
+        else if (selectedPatterns[0] > engineIndex) selectedPatterns[0]--;
+        rebuildOrThrow();
+    }
+
+    @Override public synchronized void previewDrum(int midiNote, int velocity) {
+        if (midiNote < 35 || midiNote > 81) return;
+        try {
+            ShortMessage message = new ShortMessage();
+            message.setMessage(ShortMessage.NOTE_ON, DRUM_CHANNEL, midiNote,
+                    Math.max(1, Math.min(127, velocity)));
+            previewReceiver.send(message, -1);
+            ShortMessage off = new ShortMessage();
+            off.setMessage(ShortMessage.NOTE_OFF, DRUM_CHANNEL, midiNote, 0);
+            previewReceiver.send(off, -1);
+        } catch (InvalidMidiDataException exception) {
+            throw new IllegalStateException("Could not preview drum sound.", exception);
+        }
     }
 
     @Override public synchronized void setMuted(String instrument, boolean value) {
