@@ -18,6 +18,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -219,7 +220,7 @@ public class App extends Application {
         pads.getStyleClass().add("live-drum-pads");
         for (int row = 0; row < DRUM_NAMES.length; row++) {
             final int drumRow = row;
-            Button pad = new Button(DRUM_NAMES[row] + "\\n" + DEFAULT_KEYS[row]);
+            Button pad = new Button(DRUM_NAMES[row] + "\n" + DEFAULT_KEYS[row]);
             pad.getStyleClass().add("live-drum-pad");
             pad.setMaxWidth(Double.MAX_VALUE);
             pad.setMinHeight(88);
