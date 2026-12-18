@@ -1,173 +1,249 @@
 package be.projectjazzbox;
 
-import be.projectjazzbox.audio.MidiMusicEngine;
-import be.projectjazzbox.audio.MusicEngine;
+import be.projectjazzbox.audio.LoopStationEngine;
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.Slider;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import javax.sound.midi.MidiUnavailableException;
-import java.util.HashSet;
+import java.io.File;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 
 public class App extends Application {
-
-    private MusicEngine musicEngine;
-    private VBox tracks;
-    private final Set<String> activeInstruments = new HashSet<>();
+    private LoopStationEngine engine;
+    private Stage stage;
+    private ComboBox<String> instrumentPicker;
+    private VBox layerList;
+    private Label status;
+    private Label recordStatus;
+    private Slider tempo;
+    private final Map<String, String[]> pads = new LinkedHashMap<>();
 
     @Override
     public void start(Stage stage) {
+        this.stage = stage;
         try {
-            musicEngine = new MidiMusicEngine();
-        } catch (MidiUnavailableException exception) {
-            showAudioError(stage, exception);
+            engine = new LoopStationEngine();
+        } catch (MidiUnavailableException e) {
+            showError(e);
             return;
         }
 
-        Label title = new Label("JAZZBOX");
-        title.setStyle("-fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: #f4c76b;");
+        pads.put("Drums", new String[]{"KICK", "SNARE", "CLOSED HAT", "OPEN HAT", "RIM", "CRASH", "TOM", "CLAP"});
+        pads.put("Bass", new String[]{"C", "D", "Eb", "F", "G", "Bb", "C (HIGH)", "REST"});
+        pads.put("Piano", new String[]{"Cm7", "Fm7", "G7", "Bb7", "Ebmaj7", "Ab7", "Dø7", "G7 ALT"});
+        pads.put("Electric Guitar", new String[]{"C5", "Eb5", "F5", "G5", "Bb5", "C6", "Eb6", "G6"});
+        pads.put("Saxophone", new String[]{"C", "Eb", "F", "G", "Bb", "C (HIGH)", "D", "Eb (HIGH)"});
 
-        Label subtitle = new Label("BUILD YOUR OWN JAZZ-FUNK SESSION");
+        Label title = new Label("JAZZBOX");
+        title.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: #f4c76b;");
+        Label subtitle = new Label("LOOP STATION // PLAY. RECORD. LAYER.");
         subtitle.setStyle("-fx-text-fill: #a9a9b5; -fx-font-size: 11px; -fx-letter-spacing: 2px;");
 
-        Label tempoLabel = new Label("TEMPO");
-        tempoLabel.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold;");
+        instrumentPicker = new ComboBox<>();
+        instrumentPicker.getItems().addAll("Drums", "Bass", "Piano", "Electric Guitar", "Saxophone");
+        instrumentPicker.setValue("Drums");
+        instrumentPicker.setOnAction(e -> buildPads());
 
-        Slider tempoSlider = new Slider(60, 200, 120);
-        tempoSlider.setShowTickLabels(true);
-        tempoSlider.setMajorTickUnit(20);
-        tempoSlider.setMinorTickCount(3);
-        tempoSlider.setBlockIncrement(1);
-        tempoSlider.setMaxWidth(Double.MAX_VALUE);
+        tempo = new Slider(70, 160, 110);
+        tempo.setShowTickLabels(true);
+        tempo.setMajorTickUnit(30);
+        tempo.valueProperty().addListener((o, old, value) -> engine.setTempo(value.intValue()));
+        Label bpm = new Label("110 BPM");
+        bpm.setStyle("-fx-text-fill: #f4c76b;");
+        tempo.valueProperty().addListener((o, old, value) -> bpm.setText(value.intValue() + " BPM"));
+        HBox tempoRow = new HBox(12, new Label("TEMPO"), tempo, bpm);
+        tempoRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(tempo, Priority.ALWAYS);
+        tempoRow.setStyle("-fx-text-fill: white;");
 
-        Label bpmValue = new Label("120 BPM");
-        bpmValue.setMinWidth(72);
-        bpmValue.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
-        tempoSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
-            int bpm = newValue.intValue();
-            bpmValue.setText(bpm + " BPM");
-            musicEngine.setTempo(bpm);
+        Label padTitle = new Label("PLAY PADS");
+        padTitle.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold;");
+        GridPane padGrid = new GridPane();
+        padGrid.setHgap(10);
+        padGrid.setVgap(10);
+        padGrid.setPadding(new Insets(8, 0, 8, 0));
+        padGrid.setId("padGrid");
+        buildPadsInto(padGrid);
+
+        Button record = button("●  RECORD TAKE", "#9e4545", "#ffffff");
+        record.setOnAction(e -> {
+            String selected = instrumentPicker.getValue();
+            engine.startRecording(selected);
+            recordStatus.setText("RECORDING " + selected.toUpperCase() + " — tap the pads, then stop the take.");
+            status.setText("This take replaces the previous " + selected + " layer.");
+            refreshLayers();
         });
-
-        HBox tempoControls = new HBox(14, tempoLabel, tempoSlider, bpmValue);
-        tempoControls.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(tempoSlider, Priority.ALWAYS);
-
-        Label sectionTitle = new Label("YOUR BAND");
-        sectionTitle.setStyle("-fx-text-fill: #f4c76b; -fx-font-size: 12px; -fx-font-weight: bold;");
-
-        tracks = new VBox(10);
-        addInitialTrack("DRUMS", "drums", new String[]{"Swing groove", "Shuffle groove", "Funk groove"});
-        addInitialTrack("UPRIGHT BASS", "bass", new String[]{"Walking bass", "Syncopated bass", "Pedal bass"});
-        addInitialTrack("PIANO", "piano", new String[]{"Jazz 7th chords", "Minor colour", "Sparse comping"});
-        addInitialTrack("SAXOPHONE", "saxophone", new String[]{"Blue-note phrase", "Rising motif", "Call and response"});
-
-        ComboBox<String> instrumentPicker = new ComboBox<>();
-        instrumentPicker.getItems().addAll("Electric Guitar", "Saxophone");
-        instrumentPicker.setPromptText("Choose an instrument");
-        instrumentPicker.setPrefWidth(190);
-
-        Button addButton = new Button("+ ADD INSTRUMENT");
-        addButton.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
-                + "-fx-font-weight: bold; -fx-padding: 9 12 9 12; -fx-background-radius: 5;");
-        addButton.setOnAction(event -> {
-            String choice = instrumentPicker.getValue();
-            if (choice == null) return;
-            String key = choice.toLowerCase();
-            if (activeInstruments.contains(key)) return;
-            if (key.equals("electric guitar")) {
-                addTrack("ELECTRIC GUITAR", key,
-                        new String[]{"Funk riff", "Syncopated riff", "Sparse accents"});
-            } else if (key.equals("saxophone")) {
-                addTrack("SAXOPHONE", key,
-                        new String[]{"Blue-note phrase", "Rising motif", "Call and response"});
-            }
-            instrumentPicker.getSelectionModel().clearSelection();
+        Button stopTake = button("■  STOP TAKE", "#454553", "#ffffff");
+        stopTake.setOnAction(e -> {
+            engine.stopRecording();
+            recordStatus.setText("TAKE SAVED TO SESSION");
+            refreshLayers();
         });
+        HBox recordControls = new HBox(10, record, stopTake);
+        recordControls.setAlignment(Pos.CENTER_LEFT);
 
-        HBox addControls = new HBox(10, instrumentPicker, addButton);
-        addControls.setAlignment(Pos.CENTER_LEFT);
-
-        Button playButton = new Button("▶   PLAY SESSION");
-        playButton.setStyle("-fx-background-color: #d69b42; -fx-text-fill: #17171d; "
-                + "-fx-font-weight: bold; -fx-padding: 13 24 13 24; -fx-background-radius: 6;");
-        playButton.setOnAction(event -> musicEngine.play());
-
-        Button stopButton = new Button("■   STOP");
-        stopButton.setStyle("-fx-background-color: #3a3a47; -fx-text-fill: white; "
-                + "-fx-font-weight: bold; -fx-padding: 13 22 13 22; -fx-background-radius: 6;");
-        stopButton.setOnAction(event -> musicEngine.stop());
-
-        HBox transport = new HBox(10, playButton, stopButton);
+        Button play = button("▶  PLAY ALL LAYERS", "#d69b42", "#17171d");
+        play.setOnAction(e -> {
+            engine.play();
+            recordStatus.setText("PLAYING ALL RECORDED LAYERS");
+        });
+        Button stop = button("■  STOP", "#454553", "#ffffff");
+        stop.setOnAction(e -> {
+            engine.stop();
+            recordStatus.setText("STOPPED");
+        });
+        Button save = button("SAVE SESSION", "#343440", "#ffffff");
+        save.setOnAction(e -> saveSession());
+        Button load = button("LOAD SESSION", "#343440", "#ffffff");
+        load.setOnAction(e -> loadSession());
+        HBox transport = new HBox(10, play, stop, save, load);
         transport.setAlignment(Pos.CENTER_LEFT);
 
-        Label status = new Label("Choose phrases, add or remove instruments, then press play.");
-        status.setStyle("-fx-text-fill: #92929e; -fx-font-size: 11px;");
+        Label layersTitle = new Label("RECORDED LAYERS");
+        layersTitle.setStyle("-fx-text-fill: #f4c76b; -fx-font-weight: bold;");
+        layerList = new VBox(8);
+        refreshLayers();
 
-        Region spacer = new Region();
-        VBox root = new VBox(16, title, subtitle, tempoControls, sectionTitle,
-                tracks, addControls, transport, status, spacer);
-        root.setPadding(new Insets(30));
+        recordStatus = new Label("Choose an instrument, record a take, then layer another instrument over it.");
+        recordStatus.setStyle("-fx-text-fill: #d7d7df; -fx-font-size: 11px;");
+        status = new Label("Each take loops over four bars. Recording a new take replaces that instrument's old layer.");
+        status.setStyle("-fx-text-fill: #92929e; -fx-font-size: 11px;");
+        VBox root = new VBox(15, title, subtitle, tempoRow, new Separator(),
+                padTitle, padGrid, recordControls, new Separator(), layersTitle, layerList,
+                transport, recordStatus, status);
+        root.setPadding(new Insets(24));
         root.setStyle("-fx-background-color: #191920;");
         root.setFillWidth(true);
-
-        Scene scene = new Scene(root, 860, 720);
-        stage.setTitle("JazzBox — Interactive Music Arrangement Tool");
-        stage.setMinWidth(760);
-        stage.setMinHeight(620);
+        Scene scene = new Scene(root, 780, 760);
+        stage.setTitle("JazzBox — Loop Station Prototype");
+        stage.setMinWidth(700);
+        stage.setMinHeight(680);
         stage.setScene(scene);
-        stage.setOnCloseRequest(event -> musicEngine.close());
+        stage.setOnCloseRequest(e -> engine.close());
         stage.show();
     }
 
-    private void addInitialTrack(String label, String key, String[] phrases) {
-        addTrack(label, key, phrases);
+    private void buildPads() {
+        GridPane grid = (GridPane) stage.getScene().lookup("#padGrid");
+        if (grid != null) buildPadsInto(grid);
     }
 
-    private void addTrack(String label, String key, String[] phrases) {
-        activeInstruments.add(key);
-        musicEngine.setMuted(key, false);
-        TrackView[] row = new TrackView[1];
-        row[0] = new TrackView(label, key, phrases, musicEngine, () -> {
-            musicEngine.setMuted(key, true);
-            musicEngine.setSolo(key, false);
-            tracks.getChildren().remove(row[0]);
-            activeInstruments.remove(key);
-        });
-        tracks.getChildren().add(row[0]);
+    private void buildPadsInto(GridPane grid) {
+        grid.getChildren().clear();
+        String instrument = instrumentPicker == null ? "Drums" : instrumentPicker.getValue();
+        int[][] drumNotes = {{36},{38},{42},{46},{37},{49},{45},{39}};
+        int[] scale = {48,50,51,53,55,58,60,63};
+        int[][] pianoChords = {{48,51,55,58},{53,56,60,63},{55,59,62,65},{58,62,65,68},
+                {63,67,70,74},{56,60,63,67},{62,65,68,72},{55,59,62,66}};
+        for (int i = 0; i < 8; i++) {
+            final int index = i;
+            int[] notes;
+            if (instrument.equals("Drums")) notes = drumNotes[i];
+            else if (instrument.equals("Piano")) notes = pianoChords[i];
+            else if (instrument.equals("Electric Guitar")) notes = new int[]{scale[i], scale[i] + 7};
+            else if (instrument.equals("Bass")) notes = new int[]{scale[i] - 12};
+            else notes = new int[]{scale[i] + 12};
+            Button pad = new Button(pads.get(instrument)[i]);
+            pad.setMaxWidth(Double.MAX_VALUE);
+            pad.setPrefHeight(76);
+            pad.setStyle("-fx-background-color: #30303b; -fx-text-fill: #f4c76b; "
+                    + "-fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 8;");
+            pad.setOnAction(e -> engine.playPad(instrument, notes));
+            grid.add(pad, i % 4, i / 4);
+            GridPane.setHgrow(pad, Priority.ALWAYS);
+            GridPane.setVgrow(pad, Priority.ALWAYS);
+        }
+        for (int i = 0; i < 4; i++) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(25);
+            grid.getColumnConstraints().add(column);
+        }
     }
 
-    private void showAudioError(Stage stage, MidiUnavailableException exception) {
-        Label message = new Label("JazzBox couldn't initialise your computer's MIDI audio device.\n"
-                + "Check that audio is available, then launch the app again.\n\n"
-                + exception.getMessage());
+    private void refreshLayers() {
+        if (layerList == null) return;
+        layerList.getChildren().clear();
+        Set<String> recorded = engine.getRecordedInstruments();
+        if (recorded.isEmpty()) {
+            Label empty = new Label("No takes recorded yet.");
+            empty.setStyle("-fx-text-fill: #92929e;");
+            layerList.getChildren().add(empty);
+            return;
+        }
+        for (String instrument : recorded) {
+            Label name = new Label(instrument.toUpperCase());
+            name.setMinWidth(145);
+            name.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
+            CheckBox mute = new CheckBox("MUTE");
+            mute.setStyle("-fx-text-fill: #c9c9d2;");
+            mute.setOnAction(e -> engine.setMuted(instrument, mute.isSelected()));
+            Button clear = button("CLEAR", "#454553", "#ffffff");
+            clear.setOnAction(e -> { engine.clearTrack(instrument); refreshLayers(); });
+            HBox row = new HBox(12, name, mute, clear);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setPadding(new Insets(8));
+            row.setStyle("-fx-background-color: #262630; -fx-background-radius: 6;");
+            layerList.getChildren().add(row);
+        }
+    }
+
+    private void saveSession() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save JazzBox Session");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JazzBox Session", "*.jazzbox"));
+        File file = chooser.showSaveDialog(stage);
+        if (file == null) return;
+        try {
+            engine.save(file.toPath());
+            status.setText("Saved session: " + file.getName());
+        } catch (IOException e) {
+            status.setText("Could not save: " + e.getMessage());
+        }
+    }
+
+    private void loadSession() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Load JazzBox Session");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JazzBox Session", "*.jazzbox"));
+        File file = chooser.showOpenDialog(stage);
+        if (file == null) return;
+        try {
+            engine.load(file.toPath());
+            tempo.setValue(engine.getTempo());
+            refreshLayers();
+            status.setText("Loaded session: " + file.getName());
+        } catch (IOException | RuntimeException e) {
+            status.setText("Could not load: " + e.getMessage());
+        }
+    }
+
+    private static Button button(String text, String background, String foreground) {
+        Button button = new Button(text);
+        button.setStyle("-fx-background-color: " + background + "; -fx-text-fill: " + foreground
+                + "; -fx-font-weight: bold; -fx-padding: 11 14 11 14; -fx-background-radius: 6;");
+        return button;
+    }
+
+    private void showError(MidiUnavailableException e) {
+        Label message = new Label("JazzBox couldn't initialise MIDI audio: " + e.getMessage());
         message.setWrapText(true);
         VBox root = new VBox(12, new Label("AUDIO UNAVAILABLE"), message);
         root.setPadding(new Insets(24));
-        root.setStyle("-fx-background-color: #191920; -fx-text-fill: white;");
-        message.setStyle("-fx-text-fill: white;");
-        stage.setTitle("JazzBox — Audio error");
-        stage.setScene(new Scene(root, 440, 190));
+        stage.setScene(new Scene(root, 440, 180));
         stage.show();
     }
 
     @Override
-    public void stop() {
-        if (musicEngine != null) musicEngine.close();
-    }
+    public void stop() { if (engine != null) engine.close(); }
 
-    public static void main(String[] args) {
-        launch(args);
-    }
+    public static void main(String[] args) { launch(args); }
 }
