@@ -11,21 +11,27 @@ import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Synthesizer;
 import javax.sound.midi.Track;
 
-/** Generates and plays a four-bar General MIDI jazz-funk arrangement. */
+/** Generates a layered, four-bar percussion arrangement using General MIDI. */
 public final class MidiMusicEngine implements MusicEngine {
-
     private static final int PPQ = 24;
     private static final int TICKS_PER_STEP = 6;
     private static final int TICKS_PER_BAR = 16 * TICKS_PER_STEP;
     private static final int BARS = 4;
     private static final int PATTERN_COUNT = 4;
-    private static final int TRACK_COUNT = 9;
+    private static final String[] NAMES = {
+            "drums", "congas", "bongos", "timbales", "cowbell & agogo",
+            "shaker & tambourine", "taiko", "toms", "claves & woodblock"
+    };
+    // Main kit uses MIDI channel 10 (index 9). Other parts use separate
+    // melodic-percussion patches/channels so each layer has independent mixing.
+    private static final int[] CHANNELS = {9, 0, 1, 2, 3, 4, 5, 6, 7};
+    private static final int[] PROGRAMS = {-1, 114, 115, 116, 113, 112, 116, 117, 115};
 
     private final Sequencer sequencer;
     private final Synthesizer synthesizer;
-    private final int[] selectedPatterns = new int[TRACK_COUNT];
-    private final int[] volumes = {127, 127, 127, 127, 127, 127, 127, 127, 127};
-    private final boolean[] muted = new boolean[TRACK_COUNT];
+    private final int[] selectedPatterns = new int[NAMES.length];
+    private final int[] volumes = {127,127,127,127,127,127,127,127,127};
+    private final boolean[] muted = new boolean[NAMES.length];
     private int soloTrack = -1;
     private int tempo = 120;
 
@@ -33,8 +39,6 @@ public final class MidiMusicEngine implements MusicEngine {
         sequencer = MidiSystem.getSequencer(false);
         synthesizer = MidiSystem.getSynthesizer();
         synthesizer.open();
-        // Lead instruments and extra percussion are optional until added by the user.
-        for (int i = 3; i < TRACK_COUNT; i++) muted[i] = true;
         sequencer.getTransmitter().setReceiver(synthesizer.getReceiver());
         sequencer.open();
         try {
@@ -42,53 +46,47 @@ public final class MidiMusicEngine implements MusicEngine {
             applyAllTrackVolumes();
         } catch (InvalidMidiDataException exception) {
             close();
-            throw new IllegalStateException("Could not create the starter arrangement.", exception);
+            throw new IllegalStateException("Could not create the starter drum arrangement.", exception);
         }
     }
 
-    @Override
-    public synchronized void setTempo(int beatsPerMinute) {
-        tempo = Math.max(60, Math.min(200, beatsPerMinute));
+    @Override public synchronized void setTempo(int bpm) {
+        tempo = Math.max(60, Math.min(200, bpm));
         sequencer.setTempoInBPM(tempo);
     }
 
-    @Override
-    public synchronized void setPattern(String instrument, int patternIndex) {
+    @Override public synchronized void setPattern(String instrument, int patternIndex) {
         int index = trackIndex(instrument);
         selectedPatterns[index] = Math.floorMod(patternIndex, PATTERN_COUNT);
         try {
-            boolean wasRunning = sequencer.isRunning();
+            boolean running = sequencer.isRunning();
             rebuildSequence();
             applyAllTrackVolumes();
-            if (wasRunning) sequencer.start();
+            if (running) sequencer.start();
         } catch (InvalidMidiDataException exception) {
-            throw new IllegalStateException("Could not update the arrangement.", exception);
+            throw new IllegalStateException("Could not update the drum arrangement.", exception);
         }
     }
 
-    @Override
-    public synchronized void setMuted(String instrument, boolean isMuted) {
+    @Override public synchronized void setMuted(String instrument, boolean value) {
         int index = trackIndex(instrument);
-        muted[index] = isMuted;
+        muted[index] = value;
         applyTrackVolume(index);
     }
 
-    @Override
-    public synchronized void setSolo(String instrument, boolean solo) {
+    @Override public synchronized void setSolo(String instrument, boolean solo) {
         int index = trackIndex(instrument);
         soloTrack = solo ? index : (soloTrack == index ? -1 : soloTrack);
         applyAllTrackVolumes();
     }
 
-    @Override
-    public synchronized void setVolume(String instrument, int volume) {
+    @Override public synchronized void setVolume(String instrument, int volume) {
         int index = trackIndex(instrument);
         volumes[index] = Math.max(0, Math.min(100, volume)) * 127 / 100;
         applyTrackVolume(index);
     }
 
-    @Override
-    public synchronized void play() {
+    @Override public synchronized void play() {
         if (!sequencer.isRunning()) {
             sequencer.setTempoInBPM(tempo);
             sequencer.setLoopStartPoint(0);
@@ -98,61 +96,40 @@ public final class MidiMusicEngine implements MusicEngine {
         }
     }
 
-    @Override
-    public synchronized void stop() {
+    @Override public synchronized void stop() {
         sequencer.stop();
         sequencer.setTickPosition(0);
     }
 
-    @Override
-    public synchronized void close() {
-        if (sequencer.isOpen()) {
-            sequencer.stop();
-            sequencer.close();
-        }
+    @Override public synchronized void close() {
+        if (sequencer.isOpen()) { sequencer.stop(); sequencer.close(); }
         if (synthesizer.isOpen()) synthesizer.close();
     }
 
+    private static int trackIndex(String name) {
+        for (int i = 0; i < NAMES.length; i++) if (NAMES[i].equals(name.toLowerCase())) return i;
+        throw new IllegalArgumentException("Unknown percussion part: " + name);
+    }
+
     private void applyAllTrackVolumes() {
-        for (int i = 0; i < volumes.length; i++) applyTrackVolume(i);
+        for (int i = 0; i < NAMES.length; i++) applyTrackVolume(i);
     }
 
     private void applyTrackVolume(int index) {
-        int channelIndex = index == 0 ? 9 : index - 1;
-        boolean excludedBySolo = soloTrack != -1 && soloTrack != index;
-        int level = muted[index] || excludedBySolo ? 0 : volumes[index];
+        int channel = CHANNELS[index];
+        boolean excluded = soloTrack != -1 && soloTrack != index;
+        int level = muted[index] || excluded ? 0 : volumes[index];
         MidiChannel[] channels = synthesizer.getChannels();
-        if (channelIndex < channels.length && channels[channelIndex] != null) {
-            channels[channelIndex].controlChange(7, level);
-        }
-    }
-
-    private static int trackIndex(String instrument) {
-        return switch (instrument.toLowerCase()) {
-            case "drums" -> 0;
-            case "bass" -> 1;
-            case "piano" -> 2;
-            case "saxophone" -> 3;
-            case "electric guitar" -> 4;
-            case "trombone" -> 5;
-            case "djembe" -> 6;
-            case "african drums" -> 7;
-            case "trumpet" -> 8;
-            default -> throw new IllegalArgumentException("Unknown instrument: " + instrument);
-        };
+        if (channels[channel] != null) channels[channel].controlChange(7, level);
     }
 
     private void rebuildSequence() throws InvalidMidiDataException {
         Sequence sequence = new Sequence(Sequence.PPQ, PPQ);
-        addDrums(sequence.createTrack(), selectedPatterns[0]);
-        addBass(sequence.createTrack(), selectedPatterns[1]);
-        addPiano(sequence.createTrack(), selectedPatterns[2]);
-        addSaxophone(sequence.createTrack(), selectedPatterns[3]);
-        addElectricGuitar(sequence.createTrack(), selectedPatterns[4]);
-        addTrombone(sequence.createTrack(), selectedPatterns[5]);
-        addDjembe(sequence.createTrack(), selectedPatterns[6]);
-        addAfricanDrums(sequence.createTrack(), selectedPatterns[7]);
-        addTrumpet(sequence.createTrack(), selectedPatterns[8]);
+        for (int i = 0; i < NAMES.length; i++) {
+            Track track = sequence.createTrack();
+            if (i == 0) addKit(track, selectedPatterns[i]);
+            else addPercussionPart(track, i, selectedPatterns[i]);
+        }
         sequencer.setSequence(sequence);
         sequencer.setTempoInBPM(tempo);
         sequencer.setLoopStartPoint(0);
@@ -160,217 +137,86 @@ public final class MidiMusicEngine implements MusicEngine {
         sequencer.setLoopCount(Sequencer.LOOP_CONTINUOUSLY);
     }
 
-    /*
-     * Every instrument has four distinct arrangements. The parts use a shared
-     * C-minor/blues vocabulary, with F and G dominant colours in the later bars.
-     * The fourth bar gets small fills/turnarounds so the loop has a sense of shape.
-     */
-
-    private static void addDrums(Track track, int pattern) throws InvalidMidiDataException {
-        // Each hit: sixteenth-note step, GM drum note, velocity, duration.
+    private static void addKit(Track track, int pattern) throws InvalidMidiDataException {
+        // GM drum notes: kick 36, snare 38/40, closed hat 42, open hat 46,
+        // low/mid/high toms 45/47/50, crash 49, ride 51.
         int[][][] grooves = {
-            // Tight funk pocket
-            {{0,36,112,3},{4,42,58,2},{6,38,100,3},{8,36,92,3},
-             {10,42,54,2},{12,42,68,2},{14,38,104,3}},
-            // Broken-beat accents
-            {{0,36,110,3},{2,42,52,2},{3,38,92,3},{6,42,62,2},
-             {7,36,84,3},{8,42,55,2},{11,38,106,3},{14,42,66,2}},
-            // Half-time stomp with busy hats
-            {{0,36,115,3},{2,42,55,2},{4,42,62,2},{6,42,56,2},
-             {8,38,112,3},{10,42,58,2},{12,36,96,3},{14,42,68,2}},
-            // Driving syncopated fusion groove
-            {{0,36,116,3},{2,42,60,2},{4,38,102,3},{5,42,52,2},
-             {7,36,88,3},{8,42,66,2},{10,38,110,3},{12,36,96,3},{15,42,74,2}}
+            {{0,36,112},{2,42,52},{4,42,62},{6,38,100},{8,36,94},{10,42,55},{12,42,68},{14,38,105}},
+            {{0,36,110},{2,42,54},{3,38,92},{6,46,68},{7,36,84},{8,42,58},{11,38,106},{14,42,66}},
+            {{0,36,115},{2,42,56},{4,42,64},{6,42,58},{8,38,112},{10,42,60},{12,36,96},{14,42,70}},
+            {{0,36,116},{2,51,58},{4,38,102},{5,42,52},{7,36,88},{8,46,66},{10,38,110},{12,36,96},{15,42,76}}
         };
         for (int bar = 0; bar < BARS; bar++) {
-            for (int[] hit : grooves[pattern]) {
-                addNote(track, 9, hit[1], hit[2],
-                        bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, hit[3]);
-            }
-            // A short tom/snare pickup at the end of the phrase.
+            for (int[] hit : grooves[pattern]) addNote(track, 9, hit[1], hit[2],
+                    bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, 2);
             if (bar == 3) {
-                addNote(track, 9, pattern == 2 ? 45 :  tomFor(pattern), 82,
+                addNote(track, 9, pattern == 2 ? 45 : 50, 84,
                         bar * TICKS_PER_BAR + 14 * TICKS_PER_STEP, 3);
+                addNote(track, 9, 49, 88, bar * TICKS_PER_BAR + 15 * TICKS_PER_STEP, 2);
             }
         }
     }
 
-    private static int tomFor(int pattern) {
-        return pattern == 1 ? 47 : 50;
-    }
-
-    private static void addBass(Track track, int pattern) throws InvalidMidiDataException {
-        // step, semitone offset from the current bar root, note length in steps
-        int[][][] lines = {
-            // Repeating, punchy funk line
-            {{0,0,3},{3,0,2},{6,7,2},{8,3,3},{12,5,2},{14,7,2}},
-            // Walking motion with chromatic approach notes
-            {{0,0,3},{3,4,2},{4,7,2},{7,10,2},{8,3,3},{11,5,2},{12,7,2},{15,11,1}},
-            // Spacious octave groove
-            {{0,0,5},{6,12,2},{8,3,4},{14,7,2}},
-            // Busy syncopated fusion bass
-            {{0,0,2},{2,7,2},{4,10,2},{6,12,2},{7,11,1},
-             {8,3,2},{10,7,2},{12,5,2},{14,10,2}}
-        };
-        int[] roots = {36, 41, 43, 38}; // C, F, G, D
-        addProgram(track, 0, 33); // Fingered electric bass
-        for (int bar = 0; bar < BARS; bar++) {
-            int root = roots[bar];
-            for (int[] note : lines[pattern]) {
-                int pitch = root + note[1];
-                addNote(track, 0, pitch, note[1] == 0 ? 104 : 84,
-                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
-                        note[2] * TICKS_PER_STEP - 1);
+    private static void addPercussionPart(Track track, int part, int pattern) throws InvalidMidiDataException {
+        int channel = CHANNELS[part];
+        addProgram(track, channel, PROGRAMS[part]);
+        // Four rhythmic cells per part. Values are step, MIDI pitch, velocity, duration.
+        int[][][][] parts = {
+            {}, // kit is handled separately
+            { // Congas: GM steel-drum patch used as a tonal hand-percussion colour
+                {{0,48,105,3},{3,55,72,2},{6,52,88,2},{8,48,98,3},{11,55,78,2},{14,52,90,2}},
+                {{0,48,108,3},{2,52,78,2},{4,55,86,2},{7,52,76,2},{8,48,100,3},{12,55,86,2},{15,52,72,1}},
+                {{0,48,112,4},{6,55,78,2},{8,52,96,3},{12,55,84,2}},
+                {{0,48,108,2},{2,55,82,2},{3,52,74,2},{5,55,86,2},{7,52,78,2},{8,48,104,2},{10,55,88,2},{12,52,96,2},{14,55,86,2}}
+            },
+            { // Bongos: woodblock patch approximation
+                {{0,76,92,2},{2,79,68,2},{4,76,82,2},{6,81,72,2},{8,76,90,2},{10,79,70,2},{12,76,84,2},{14,81,76,2}},
+                {{0,76,100,2},{3,81,74,2},{5,79,78,2},{7,81,70,2},{8,76,94,2},{11,79,80,2},{14,81,86,2}},
+                {{0,76,108,3},{6,79,74,2},{8,81,96,2},{12,76,82,2}},
+                {{0,76,100,2},{2,79,80,2},{4,81,84,2},{6,79,76,2},{8,76,96,2},{10,81,84,2},{12,79,90,2},{15,81,70,1}}
+            },
+            { // Timbales: taiko patch approximation
+                {{0,45,104,3},{4,50,78,2},{6,47,92,2},{8,45,100,3},{12,50,82,2},{14,47,96,2}},
+                {{0,45,108,3},{3,47,82,2},{5,50,88,2},{7,47,78,2},{8,45,102,3},{11,50,94,2},{14,47,90,2}},
+                {{0,45,112,4},{4,47,78,2},{8,50,102,3},{12,47,86,2}},
+                {{0,45,108,2},{2,47,84,2},{4,50,92,2},{6,47,80,2},{8,45,104,2},{10,50,92,2},{12,47,96,2},{15,50,78,1}}
+            },
+            { // Cowbell and agogo: agogo patch
+                {{0,67,92,2},{4,67,78,2},{8,69,96,2},{12,67,82,2}},
+                {{0,67,92,2},{3,69,72,2},{6,67,82,2},{9,69,76,2},{12,67,90,2},{15,69,72,1}},
+                {{0,67,100,2},{8,69,88,2}},
+                {{0,67,92,2},{2,69,72,2},{4,67,84,2},{6,69,76,2},{8,67,96,2},{10,69,82,2},{12,67,90,2},{14,69,78,2}}
+            },
+            { // Shaker/tambourine: tinkle-bell patch approximation
+                {{0,84,54,1},{2,84,48,1},{4,84,58,1},{6,84,48,1},{8,84,56,1},{10,84,48,1},{12,84,60,1},{14,84,50,1}},
+                {{0,84,55,1},{1,84,42,1},{3,84,48,1},{4,84,58,1},{6,84,44,1},{7,84,50,1},{8,84,56,1},{10,84,46,1},{12,84,60,1},{14,84,48,1}},
+                {{0,84,60,1},{4,84,46,1},{8,84,58,1},{12,84,48,1}},
+                {{0,84,54,1},{1,84,44,1},{2,84,52,1},{3,84,44,1},{4,84,60,1},{5,84,46,1},{6,84,54,1},{7,84,46,1},{8,84,58,1},{9,84,46,1},{10,84,54,1},{11,84,46,1},{12,84,62,1},{13,84,48,1},{14,84,56,1},{15,84,48,1}}
+            },
+            { // Taiko: large, accented tom-like hits
+                {{0,48,116,4},{4,45,74,2},{8,48,108,4},{12,45,82,2}},
+                {{0,48,116,3},{3,45,82,2},{6,50,92,2},{8,48,108,3},{11,45,88,2},{14,50,96,2}},
+                {{0,48,120,5},{8,50,104,4}},
+                {{0,48,116,2},{2,50,82,2},{4,45,92,2},{6,50,84,2},{8,48,112,2},{10,50,94,2},{12,45,100,2},{14,50,90,2}}
+            },
+            { // Toms: melodic tom patch
+                {{0,45,100,3},{4,47,70,2},{8,50,92,3},{12,47,78,2}},
+                {{0,50,100,2},{3,47,76,2},{6,45,84,2},{8,50,96,2},{11,47,82,2},{14,45,90,2}},
+                {{0,45,108,4},{8,50,98,4}},
+                {{0,50,104,2},{2,47,80,2},{4,45,88,2},{6,47,82,2},{8,50,100,2},{10,47,86,2},{12,45,94,2},{15,50,76,1}}
+            },
+            { // Claves/woodblock: woodblock patch
+                {{0,76,92,2},{4,76,72,2},{6,76,82,2},{10,76,74,2},{12,76,88,2}},
+                {{0,76,94,2},{3,76,72,2},{6,76,84,2},{8,76,90,2},{11,76,76,2},{14,76,86,2}},
+                {{0,76,100,2},{8,76,88,2}},
+                {{0,76,96,2},{2,76,72,2},{4,76,86,2},{7,76,76,2},{8,76,92,2},{10,76,78,2},{12,76,90,2},{15,76,72,1}}
             }
-        }
-    }
-
-    private static void addPiano(Track track, int pattern) throws InvalidMidiDataException {
-        // Compact dominant/minor voicings: Cm7, F7, G7 and Dm7b5.
-        int[][] chords = {
-            {48,51,55,58}, {53,57,60,63}, {55,59,62,65}, {50,53,56,60}
         };
-        int[][][] rhythms = {
-            // Offbeat chord stabs
-            {{2,3},{6,2},{10,3},{14,2}},
-            // Loose, conversational comping
-            {{0,4},{5,2},{8,3},{13,2}},
-            // Sparse sustained colour
-            {{0,12},{8,6}},
-            // Dense syncopated punches
-            {{1,2},{4,2},{7,3},{9,2},{12,2},{15,1}}
-        };
-        addProgram(track, 1, 4); // Electric piano 1
         for (int bar = 0; bar < BARS; bar++) {
-            int[] chord = chords[bar];
-            for (int[] hit : rhythms[pattern]) {
-                for (int note : chord) {
-                    addNote(track, 1, note, pattern == 2 ? 48 : 70,
-                            bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP,
-                            hit[1] * TICKS_PER_STEP - 1);
-                }
-            }
-        }
-    }
-
-    private static void addSaxophone(Track track, int pattern) throws InvalidMidiDataException {
-        // step, pitch, duration. Each bar is a different melodic response.
-        int[][][] phrases = {
-            // Short, memorable blue-note hooks
-            {{2,67,2},{5,70,2},{8,72,3},{12,75,2},{14,72,2}},
-            // Rising then falling phrase
-            {{0,60,3},{4,63,2},{7,65,2},{9,67,3},{13,70,2}},
-            // Call and response: leave room between statements
-            {{1,72,3},{5,75,2},{11,70,3},{14,67,2}},
-            // More urgent fusion line
-            {{0,67,2},{2,70,2},{4,72,2},{7,75,2},{8,77,2},{10,75,2},{12,72,2},{15,70,1}}
-        };
-        int[][] barPitches = {
-            {0,2,3,2}, {0,3,5,3}, {0,2,0,-2}, {0,3,5,7}
-        };
-        addProgram(track, 2, 65); // Alto sax
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] note : phrases[pattern]) {
-                int pitch = note[1] + barPitches[pattern][bar];
-                addNote(track, 2, pitch, 78,
-                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
-                        note[2] * TICKS_PER_STEP - 1);
-            }
-        }
-    }
-
-    private static void addElectricGuitar(Track track, int pattern) throws InvalidMidiDataException {
-        int[][][] riffs = {
-            // Muted-sounding clipped funk stabs
-            {{0,60,2},{3,63,2},{6,67,2},{8,70,2},{11,67,2},{14,63,2}},
-            // Climbing syncopated riff
-            {{0,60,2},{2,63,2},{5,67,2},{7,70,2},{8,72,2},{11,70,2},{14,67,2}},
-            // Sparse octave punctuation
-            {{0,60,4},{8,72,3},{12,67,3}},
-            // Busier blues-fusion run
-            {{0,60,2},{2,63,1},{3,65,2},{6,67,2},{7,70,1},
-             {8,72,2},{10,70,2},{12,67,2},{14,63,2}}
-        };
-        addProgram(track, 3, 29); // Overdriven electric guitar
-        for (int bar = 0; bar < BARS; bar++) {
-            int transposition = new int[]{0,5,7,3}[bar];
-            for (int[] note : riffs[pattern]) {
-                addNote(track, 3, note[1] + transposition, 74,
-                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
-                        note[2] * TICKS_PER_STEP - 1);
-            }
-        }
-    }
-
-
-    private static void addTrombone(Track track, int pattern) throws InvalidMidiDataException {
-        int[][][] phrases = {
-            {{0,48,3},{4,51,2},{7,55,3},{11,58,2},{14,55,2}},
-            {{2,55,3},{6,58,2},{8,60,3},{13,58,2}},
-            {{0,60,4},{8,55,4},{12,53,3}},
-            {{0,48,2},{2,51,2},{4,55,2},{7,58,2},{8,60,2},{10,63,2},{12,60,2},{15,58,1}}
-        };
-        int[][] barOffsets = {{0,2,3,2},{0,3,5,3},{0,2,0,-2},{0,3,5,7}};
-        addProgram(track, 4, 57); // GM trombone
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] note : phrases[pattern]) {
-                addNote(track, 4, note[1] + barOffsets[pattern][bar], 82,
-                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
-                        note[2] * TICKS_PER_STEP - 1);
-            }
-        }
-    }
-
-    private static void addDjembe(Track track, int pattern) throws InvalidMidiDataException {
-        // GM has no dedicated djembe patch; Taiko Drum is used as a practical
-        // built-in hand-drum approximation so no external sound pack is needed.
-        int[][][] rhythms = {
-            {{0,48,112,3},{3,50,78,2},{6,53,94,2},{8,48,104,3},{11,50,82,2},{14,53,96,2}},
-            {{0,48,112,3},{2,53,70,2},{4,50,88,2},{7,53,78,2},{8,48,106,3},{10,50,82,2},{13,53,90,2},{15,50,76,1}},
-            {{0,48,116,4},{6,50,76,2},{8,53,100,3},{12,50,84,2}},
-            {{0,48,112,2},{2,50,82,2},{3,53,74,2},{5,50,86,2},{7,53,78,2},{8,48,108,2},{10,50,88,2},{12,53,98,2},{14,50,86,2}}
-        };
-        addProgram(track, 5, 116); // GM Taiko Drum
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] hit : rhythms[pattern]) {
-                addNote(track, 5, hit[1], hit[2],
-                        bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, hit[3]);
-            }
-        }
-    }
-
-    private static void addAfricanDrums(Track track, int pattern) throws InvalidMidiDataException {
-        // A second built-in percussion colour: melodic toms with interlocking
-        // low/high calls. It is intentionally a separate part from the main kit.
-        int[][][] rhythms = {
-            {{0,45,110,3},{4,50,78,2},{6,47,92,2},{8,45,102,3},{12,50,82,2},{14,47,96,2}},
-            {{0,45,112,3},{3,47,82,2},{5,50,88,2},{7,47,78,2},{8,45,104,3},{11,50,94,2},{14,47,90,2}},
-            {{0,45,116,4},{4,47,78,2},{8,50,104,3},{12,47,86,2}},
-            {{0,45,112,2},{2,47,84,2},{4,50,92,2},{6,47,80,2},{8,45,106,2},{10,50,92,2},{12,47,96,2},{15,50,78,1}}
-        };
-        addProgram(track, 6, 117); // GM melodic tom
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] hit : rhythms[pattern]) {
-                addNote(track, 6, hit[1], hit[2],
-                        bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP, hit[3]);
-            }
-        }
-    }
-
-    private static void addTrumpet(Track track, int pattern) throws InvalidMidiDataException {
-        int[][][] phrases = {
-            {{1,67,2},{4,70,2},{7,72,3},{11,75,2},{14,77,2}},
-            {{0,72,3},{4,75,2},{6,77,2},{9,79,3},{13,75,2}},
-            {{2,75,4},{8,72,3},{13,70,2}},
-            {{0,67,2},{2,70,2},{4,72,2},{6,75,2},{8,79,2},{10,77,2},{12,75,2},{15,72,1}}
-        };
-        int[][] barOffsets = {{0,2,3,2},{0,3,5,3},{0,2,0,-2},{0,3,5,7}};
-        addProgram(track, 7, 56); // GM trumpet
-        for (int bar = 0; bar < BARS; bar++) {
-            for (int[] note : phrases[pattern]) {
-                addNote(track, 7, note[1] + barOffsets[pattern][bar], 82,
-                        bar * TICKS_PER_BAR + note[0] * TICKS_PER_STEP,
-                        note[2] * TICKS_PER_STEP - 1);
+            for (int[] hit : parts[part][pattern]) {
+                addNote(track, channel, hit[1], hit[2],
+                        bar * TICKS_PER_BAR + hit[0] * TICKS_PER_STEP,
+                        hit[3] * TICKS_PER_STEP - 1);
             }
         }
     }
