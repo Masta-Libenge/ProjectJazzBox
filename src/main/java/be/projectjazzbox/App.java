@@ -243,8 +243,8 @@ public class App extends Application {
                 persistCustomPattern(patternName, patternHits);
                 feedback.setText("Saved to your custom patterns and added to the DRUM KIT.");
                 editor.close();
-            } catch (RuntimeException exception) {
-                feedback.setText("Couldn't save pattern: " + exception.getMessage());
+            } catch (RuntimeException | IOException exception) {
+                feedback.setText("Pattern was added for this session, but saving failed: " + exception.getMessage());
             }
         });
 
